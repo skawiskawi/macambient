@@ -1004,11 +1004,22 @@ def test_music_engine_real_multibin_stereo_spectrum() -> None:
     pcm_r = (0.55 * np.sin(2.0 * np.pi * 6000.0 * t)).astype(np.float32)
 
     for _ in range(3):
-        engine.step(pcm_l, pcm_r, ["monitor_left"], {"monitor_left": True}, {})
+        engine.step(
+            pcm_l,
+            pcm_r,
+            ["monitor_left", "monitor_right"],
+            {"monitor_left": True, "monitor_right": False},
+            {},
+        )
 
     spec = engine.telemetry["spectrum"]
     spec_l = engine.telemetry["spectrum_l"]
     spec_r = engine.telemetry["spectrum_r"]
+    light_states = engine.telemetry["light_states"]
+    assert "monitor_left" in light_states
+    assert "monitor_right" not in light_states
+    assert len(light_states["monitor_left"]["rgb"]) == 3
+    assert light_states["monitor_left"]["brightness"] > 0
     assert len(spec) == 24
     assert len(spec_l) == 16
     assert len(spec_r) == 16
@@ -1023,3 +1034,85 @@ def test_music_engine_real_multibin_stereo_spectrum() -> None:
         engine.step(zeros, zeros, ["monitor_left"], {"monitor_left": True}, {})
     assert engine.telemetry["active"] is False
     assert max(engine.telemetry["spectrum"]) <= 2
+
+
+@pytest.mark.asyncio
+async def test_import_and_delete_ha_lights(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    atomic_save_config(cfg_path, AppConfig())
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    ctrl.ha.connected = True
+
+    async def fake_discover() -> list[dict[str, Any]]:
+        return [
+            {
+                "entity_id": "light.desk_left",
+                "name": "Desk Left",
+                "state": "on",
+                "available": True,
+                "supported_color_modes": ["rgb"],
+                "color_capability": "rgb",
+                "min_kelvin": 2000,
+                "max_kelvin": 6500,
+            },
+            {
+                "entity_id": "light.kitchen_strip",
+                "name": "Kitchen Strip",
+                "state": "on",
+                "available": True,
+                "supported_color_modes": ["rgbw"],
+                "color_capability": "rgb",
+                "min_kelvin": 2200,
+                "max_kelvin": 6500,
+            },
+            {
+                "entity_id": "light.hallway_bulb",
+                "name": "Hallway Bulb",
+                "state": "off",
+                "available": True,
+                "supported_color_modes": ["color_temp"],
+                "color_capability": "color_temp",
+                "min_kelvin": 2700,
+                "max_kelvin": 6500,
+            },
+        ]
+
+    managed_updates: list[list[str]] = []
+
+    async def fake_set_managed(entities: Sequence[str]) -> None:
+        managed_updates.append(list(entities))
+
+    ctrl.ha.discover_lights = fake_discover  # type: ignore[method-assign]
+    ctrl.ha.set_managed_lights = fake_set_managed  # type: ignore[method-assign]
+
+    disc = await ctrl.discover_ha_lights()
+    assert disc["connected"] is True
+    by_eid = {item["entity_id"]: item for item in disc["lights"]}
+    assert by_eid["light.desk_left"]["already_imported"] is True
+    assert by_eid["light.kitchen_strip"]["already_imported"] is False
+
+    added = await ctrl.import_ha_lights(
+        [
+            {"entity_id": "light.desk_left", "name": "Dup"},
+            {"entity_id": "light.kitchen_strip", "name": "Kitchen Strip", "role": "ambient"},
+            "light.hallway_bulb",
+        ]
+    )
+    assert len(added) == 2
+    assert {a["entity_id"] for a in added} == {"light.kitchen_strip", "light.hallway_bulb"}
+    kitchen_id = next(a["id"] for a in added if a["entity_id"] == "light.kitchen_strip")
+    hallway_id = next(a["id"] for a in added if a["entity_id"] == "light.hallway_bulb")
+
+    assert ctrl._find_light(kitchen_id) is not None
+    assert ctrl._find_light(hallway_id) is not None
+    assert ctrl._find_light(hallway_id).color_capability == "color_temp"  # type: ignore[union-attr]
+    assert kitchen_id in ctrl.music_cfg["lights"]
+    assert "light.kitchen_strip" in managed_updates[-1]
+
+    deleted = await ctrl.delete_light(kitchen_id)
+    assert deleted is True
+    assert ctrl._find_light(kitchen_id) is None
+    assert kitchen_id not in ctrl.light_states
+    assert kitchen_id not in ctrl.music_cfg["lights"]
+    assert "light.kitchen_strip" not in managed_updates[-1]
+    assert await ctrl.delete_light("nonexistent_light") is False

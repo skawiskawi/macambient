@@ -1270,12 +1270,12 @@
   }
   .music-lamp-dot-btn:hover { transform: scale(1.28); }
   .music-lamp-circle {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     border-radius: 50%;
-    border: 1.5px solid rgba(255, 255, 255, 0.45);
-    background: #1d2744;
-    transition: background 80ms linear, box-shadow 80ms linear, transform 80ms linear;
+    border: 1.5px solid rgba(255, 255, 255, 0.34);
+    background: #141d38;
+    will-change: transform, box-shadow, background;
   }
   .music-player-bottom {
     width: 100%;
@@ -1948,6 +1948,97 @@
     flex-wrap: wrap;
     margin-bottom: 10px;
   }
+  .ha-import-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ha-import-filter {
+    flex: 1 1 220px;
+    min-width: 180px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 12.5px;
+    outline: none;
+  }
+  .ha-import-filter:focus {
+    border-color: var(--cyan);
+  }
+  .ha-import-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .ha-import-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 13px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.035);
+    transition: border-color var(--transition), background var(--transition);
+    cursor: pointer;
+  }
+  .ha-import-row:hover {
+    border-color: var(--border-strong);
+    background: rgba(255, 255, 255, 0.065);
+  }
+  .ha-import-row.is-imported {
+    opacity: 0.56;
+    cursor: default;
+  }
+  .ha-import-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .ha-import-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ha-import-meta strong {
+    font-size: 13px;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ha-import-meta span {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ha-import-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .ha-import-role {
+    height: 27px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-radius: 8px;
+    background: var(--input-bg);
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+  }
   @media (max-width: 1020px) {
     .lights-hub-grid { grid-template-columns: 1fr; }
   }
@@ -2109,6 +2200,7 @@
           </div>
           <div class="btn-cluster">
             <span id="lightsOnlineSummary" class="pill cyan num">5 lights</span>
+            <button id="toggleHaImportBtn" class="btn btn-sm" onclick="toggleHaImportPanel()">+ Import from HA</button>
             <button class="btn btn-sm btn-cta" onclick="allLightsPower(true)">All ON</button>
             <button class="btn btn-sm btn-danger" onclick="allLightsPower(false)">All OFF</button>
           </div>
@@ -2119,6 +2211,25 @@
           <button class="btn btn-sm" onclick="applyManualMood('studio_d65')">Daylight · 6500K</button>
           <button class="btn btn-sm" onclick="applyManualMood('neon_chill')">Neon</button>
         </div>
+      </div>
+
+      <div id="haImportCard" class="glass-card deck-card hidden">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Import Lights from Home Assistant</h3>
+          </div>
+          <div class="btn-cluster">
+            <span id="haImportCountPill" class="pill cyan num">0 found</span>
+            <button class="btn btn-sm" onclick="loadHaLightsForImport()">Refresh ↻</button>
+            <button class="btn btn-sm" onclick="toggleHaImportPanel(false)">Close ✕</button>
+          </div>
+        </div>
+        <div class="ha-import-toolbar">
+          <input id="haImportSearch" class="ha-import-filter" type="search" autocomplete="off" placeholder="Filter Home Assistant lights by name or entity_id..." oninput="renderHaImportList()">
+          <button class="btn btn-sm" onclick="selectAllHaImport()">Select Available</button>
+          <button id="haImportSubmitBtn" class="btn btn-sm btn-cta" onclick="importSelectedHaLights()" disabled>Import Selected (0)</button>
+        </div>
+        <div id="haImportList" class="ha-import-list"></div>
       </div>
 
       <div id="lightsHubGrid" class="lights-hub-grid"></div>
@@ -3334,7 +3445,7 @@ let rulesBuiltKey = "";
 let scenesBuiltKey = "";
 let alertTargetBuiltKey = "";
 let openCalibDrawers = new Set(Array.isArray(lsGet("openCalibDrawers", [])) ? lsGet("openCalibDrawers", []) : []);
-let musicLiveOrbsKey = "";
+let musicLiveOrbsKey = null;
 let lastCoverSrcKey = "";
 let musicAdvancedOpen = Boolean(lsGet("musicAdvancedOpen", false));
 let musicPalettesBuiltKey = "";
@@ -3344,7 +3455,12 @@ let songProfilesBuiltKey = "";
 let lastMusicSettingsRev = 0;
 let recentSearchTimer = null;
 let editingCustomPaletteId = null;
-let lightsHubBuiltKey = "";
+let lightsHubBuiltKey = null;
+let haImportCache = [];
+let haImportSelected = new Set();
+let haImportRoles = {};
+let haImportOpen = false;
+let pendingDeleteTimers = {};
 let currentPage = "lights";
 let lastState = null;
 
@@ -3392,6 +3508,8 @@ const anim = {
   vizEchoRight: new Array(25).fill(0),
   vizPalette: [[24, 212, 255], [209, 75, 255], [255, 72, 136]],
   vizSmoothPalette: [[24, 212, 255], [209, 75, 255], [255, 72, 136]],
+  liveDotTargets: {},
+  liveDotSmooth: {},
   mediaPos: 0,
   mediaDur: 0,
   mediaPlaying: false,
@@ -4029,6 +4147,7 @@ function tickAnimation(ts) {
 
     updateMusicProgressSmooth();
     drawMusicEdgeVisualizer(dt);
+    animateMusicLiveOrbs(dt);
   }
 
   requestAnimationFrame(tickAnimation);
@@ -4966,10 +5085,202 @@ function applyManualMood(mood) {
   sendCommand({ action: "lights_manual_mood", mood });
 }
 
+function toggleHaImportPanel(forceState) {
+  const card = document.getElementById("haImportCard");
+  if (!card) return;
+  haImportOpen = typeof forceState === "boolean" ? forceState : card.classList.contains("hidden");
+  card.classList.toggle("hidden", !haImportOpen);
+  const btn = document.getElementById("toggleHaImportBtn");
+  if (btn) btn.classList.toggle("btn-active", haImportOpen);
+  if (haImportOpen) loadHaLightsForImport();
+}
+
+function updateHaImportSubmitBtn() {
+  const btn = document.getElementById("haImportSubmitBtn");
+  if (!btn) return;
+  const count = haImportSelected.size;
+  btn.textContent = `Import Selected (${count})`;
+  btn.disabled = count === 0;
+}
+
+async function loadHaLightsForImport() {
+  const list = document.getElementById("haImportList");
+  const pill = document.getElementById("haImportCountPill");
+  if (!list) return;
+  list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px 4px;">Discovering lights in Home Assistant...</div>`;
+  try {
+    const resp = await fetch("/api/ha/lights");
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    if (!data.connected) {
+      haImportCache = [];
+      haImportSelected.clear();
+      if (pill) pill.textContent = "HA Offline";
+      list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px 4px;">Home Assistant is not connected. Connect to Home Assistant to import lights.</div>`;
+      updateHaImportSubmitBtn();
+      return;
+    }
+    haImportCache = Array.isArray(data.lights) ? data.lights : [];
+    const importedIds = new Set(haImportCache.filter(x => x.already_imported).map(x => x.entity_id));
+    for (const eid of Array.from(haImportSelected)) {
+      if (importedIds.has(eid)) haImportSelected.delete(eid);
+    }
+    if (pill) pill.textContent = `${haImportCache.length} found`;
+    renderHaImportList();
+  } catch (_) {
+    haImportCache = [];
+    haImportSelected.clear();
+    if (pill) pill.textContent = "Error";
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px 4px;">Could not load lights from Home Assistant.</div>`;
+    updateHaImportSubmitBtn();
+  }
+}
+
+function renderHaImportList() {
+  const list = document.getElementById("haImportList");
+  if (!list) return;
+  const q = (document.getElementById("haImportSearch")?.value || "").trim().toLowerCase();
+  const existingEntities = new Set((lastState?.lights || []).map(l => l.entity_id));
+  const filtered = haImportCache.filter(item => {
+    if (!q) return true;
+    return `${item.name || ""} ${item.entity_id || ""}`.toLowerCase().includes(q);
+  });
+
+  list.innerHTML = "";
+  if (!filtered.length) {
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px 4px;">${haImportCache.length ? "No matching lights." : "No light entities found in Home Assistant."}</div>`;
+    updateHaImportSubmitBtn();
+    return;
+  }
+
+  const capLabel = { rgb: "RGB", color_temp: "CCT", brightness: "DIM", onoff: "ON/OFF" };
+  for (const item of filtered) {
+    const eid = item.entity_id;
+    const isAdded = Boolean(item.already_imported || existingEntities.has(eid));
+    if (isAdded) haImportSelected.delete(eid);
+    const isChecked = !isAdded && haImportSelected.has(eid);
+    const curRole = haImportRoles[eid] || "ambient";
+    const row = document.createElement("div");
+    row.className = "ha-import-row" + (isAdded ? " is-imported" : "");
+    const stLower = String(item.state || "unknown").toLowerCase();
+    const stPillCls = stLower === "on" ? "ok" : stLower === "unavailable" ? "err" : "warn";
+    row.innerHTML = `
+      <div class="ha-import-left">
+        <input type="checkbox" class="ha-imp-cb" ${isChecked ? "checked" : ""} ${isAdded ? "disabled" : ""}>
+        <div class="ha-import-meta">
+          <strong>${escapeHtml(item.name || eid)}</strong>
+          <span class="num">${escapeHtml(eid)}</span>
+        </div>
+      </div>
+      <div class="ha-import-right">
+        <span class="pill cyan" style="font-size:10px;">${escapeHtml(capLabel[item.color_capability] || "RGB")}</span>
+        <span class="pill ${stPillCls}" style="font-size:10px;">${escapeHtml(stLower.toUpperCase())}</span>
+        ${isAdded
+          ? `<span class="pill ok" style="font-size:10px;">Imported</span>`
+          : `<select class="ha-import-role" title="Light placement role">
+               <option value="ambient" ${curRole === "ambient" ? "selected" : ""}>Room</option>
+               <option value="monitor" ${curRole === "monitor" ? "selected" : ""}>Monitor</option>
+             </select>`}
+      </div>
+    `;
+    const cb = row.querySelector(".ha-imp-cb");
+    const roleSel = row.querySelector(".ha-import-role");
+    if (roleSel) {
+      roleSel.addEventListener("click", (ev) => ev.stopPropagation());
+      roleSel.addEventListener("change", (ev) => {
+        haImportRoles[eid] = ev.target.value;
+      });
+    }
+    if (!isAdded && cb) {
+      cb.addEventListener("change", () => {
+        if (cb.checked) haImportSelected.add(eid);
+        else haImportSelected.delete(eid);
+        updateHaImportSubmitBtn();
+      });
+      row.addEventListener("click", (ev) => {
+        if (ev.target === cb || ev.target.closest("select")) return;
+        cb.checked = !cb.checked;
+        if (cb.checked) haImportSelected.add(eid);
+        else haImportSelected.delete(eid);
+        updateHaImportSubmitBtn();
+      });
+    }
+    list.appendChild(row);
+  }
+  updateHaImportSubmitBtn();
+}
+
+function selectAllHaImport() {
+  const existingEntities = new Set((lastState?.lights || []).map(l => l.entity_id));
+  const q = (document.getElementById("haImportSearch")?.value || "").trim().toLowerCase();
+  for (const item of haImportCache) {
+    const eid = item.entity_id;
+    if (item.already_imported || existingEntities.has(eid)) continue;
+    if (q && !`${item.name || ""} ${eid}`.toLowerCase().includes(q)) continue;
+    haImportSelected.add(eid);
+  }
+  renderHaImportList();
+}
+
+function importSelectedHaLights() {
+  if (!haImportSelected.size) return;
+  const byId = new Map(haImportCache.map(x => [x.entity_id, x]));
+  const payload = [];
+  for (const eid of haImportSelected) {
+    const item = byId.get(eid) || { entity_id: eid };
+    payload.push({
+      entity_id: eid,
+      name: item.name || eid,
+      role: haImportRoles[eid] || "ambient",
+      color_capability: item.color_capability || "rgb",
+      min_kelvin: item.min_kelvin || 2000,
+      max_kelvin: item.max_kelvin || 6500
+    });
+  }
+  haImportSelected.clear();
+  updateHaImportSubmitBtn();
+  sendCommand({ action: "import_ha_lights", lights: payload });
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = `Imported ${payload.length} ${payload.length === 1 ? "light" : "lights"} from Home Assistant`;
+    setTimeout(() => { msg.textContent = "Ready"; }, 2600);
+  }
+  setTimeout(() => { if (haImportOpen) loadHaLightsForImport(); }, 450);
+}
+
+function requestDeleteLight(lightId, btn) {
+  if (!btn) return;
+  if (btn.dataset.armed === "1") {
+    if (pendingDeleteTimers[lightId]) {
+      clearTimeout(pendingDeleteTimers[lightId]);
+      delete pendingDeleteTimers[lightId];
+    }
+    btn.dataset.armed = "0";
+    sendCommand({ action: "delete_light", id: lightId });
+    const msg = document.getElementById("msg");
+    if (msg) {
+      msg.textContent = "Light removed";
+      setTimeout(() => { msg.textContent = "Ready"; }, 2400);
+    }
+    setTimeout(() => { if (haImportOpen) loadHaLightsForImport(); }, 450);
+    return;
+  }
+  btn.dataset.armed = "1";
+  btn.textContent = "Confirm delete?";
+  btn.classList.add("btn-danger");
+  if (pendingDeleteTimers[lightId]) clearTimeout(pendingDeleteTimers[lightId]);
+  pendingDeleteTimers[lightId] = setTimeout(() => {
+    btn.dataset.armed = "0";
+    btn.textContent = "Delete";
+    btn.classList.remove("btn-danger");
+    delete pendingDeleteTimers[lightId];
+  }, 4000);
+}
+
 function renderLightsHub(s) {
   const grid = document.getElementById("lightsHubGrid");
   if (!grid) return;
-  const lights = s.lights && s.lights.length
+  const lights = Array.isArray(s.lights)
     ? s.lights
     : [
         { id: "monitor_left", name: "Monitor Left", role_label: "Screen L", ...s.left },
@@ -4986,90 +5297,106 @@ function renderLightsHub(s) {
   const key = lights.map(l => l.id).join("|");
   if (key !== lightsHubBuiltKey) {
     grid.innerHTML = "";
-    for (const l of lights) {
-      const sid = escapeHtml(l.id);
-      const card = document.createElement("div");
-      card.className = "light-ctrl-card";
-      card.id = `lhub_card_${l.id}`;
-      card.setAttribute("data-search", `${l.name} ${l.entity_id || ""} ${l.role_label || ""}`.toLowerCase());
-      const swHtml = LIGHT_QUICK_SWATCHES.map(([hex, lbl]) =>
-        `<button type="button" class="light-swatch-btn" data-hex="${hex}" title="${lbl}" style="background:${hex};"></button>`
-      ).join("");
-      card.innerHTML = `
-        <div class="light-ctrl-head">
-          <div class="light-ctrl-id">
-            <span id="lhub_orb_${sid}" class="light-ctrl-orb"></span>
-            <div style="min-width:0;">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:14.5px;color:#fff;">${escapeHtml(l.name)}</strong>
-                <span class="zone-badge">${escapeHtml(l.role_label || "Light")}</span>
-                <span id="lhub_badge_${sid}" class="pill ok" style="font-size:10px;">ONLINE</span>
-              </div>
-              <div id="lhub_sub_${sid}" class="lamp-sub num">${escapeHtml(l.entity_id || l.id)}</div>
-            </div>
-          </div>
-          <label class="switch" aria-label="Toggle ${escapeHtml(l.name)}">
-            <input id="lhub_pwr_${sid}" type="checkbox">
-            <span class="switch-track"></span>
-          </label>
-        </div>
-
-        <div class="light-swatches">
-          <label class="color-picker-wrap" style="padding:3px 8px;" title="Pick any RGB color">
-            <input id="lhub_col_${sid}" type="color" value="#ffffff">
-            <span style="font-size:11px;">Color</span>
-          </label>
-          ${swHtml}
-        </div>
-
-        <div class="light-ctrl-sliders">
-          <div class="field">
-            <div class="field-head"><span>Brightness</span><span id="lhub_vbri_${sid}" class="field-val">0%</span></div>
-            <input id="lhub_bri_${sid}" type="range" min="0" max="100" step="2" value="0">
-          </div>
-          <div class="field">
-            <div class="field-head"><span>White (Kelvin)</span><span id="lhub_vk_${sid}" class="field-val">4200K</span></div>
-            <input id="lhub_k_${sid}" type="range" min="2700" max="6500" step="100" value="4200">
-          </div>
-        </div>
-
-        <div class="btn-cluster">
-          <button id="lhub_id_${sid}" type="button" class="btn btn-sm">Identify</button>
-          <button id="lhub_ov_${sid}" type="button" class="btn btn-sm hidden">Clear Override</button>
+    if (!lights.length) {
+      grid.innerHTML = `
+        <div class="glass-card deck-card" style="grid-column:1/-1;align-items:center;text-align:center;padding:34px 20px;">
+          <strong style="font-size:15px;color:#fff;">No lights configured yet</strong>
+          <span style="font-size:12.5px;color:var(--text-muted);">Import lights directly from Home Assistant to start controlling them.</span>
+          <button type="button" class="btn btn-sm btn-cta" onclick="toggleHaImportPanel(true)">+ Import from Home Assistant</button>
         </div>
       `;
-      grid.appendChild(card);
+    } else {
+      for (const l of lights) {
+        const sid = escapeHtml(l.id);
+        const card = document.createElement("div");
+        card.className = "light-ctrl-card";
+        card.id = `lhub_card_${l.id}`;
+        card.setAttribute("data-search", `${l.name} ${l.entity_id || ""} ${l.role_label || ""}`.toLowerCase());
+        const swHtml = LIGHT_QUICK_SWATCHES.map(([hex, lbl]) =>
+          `<button type="button" class="light-swatch-btn" data-hex="${hex}" title="${lbl}" style="background:${hex};"></button>`
+        ).join("");
+        card.innerHTML = `
+          <div class="light-ctrl-head">
+            <div class="light-ctrl-id">
+              <span id="lhub_orb_${sid}" class="light-ctrl-orb"></span>
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:14.5px;color:#fff;">${escapeHtml(l.name)}</strong>
+                  <span class="zone-badge">${escapeHtml(l.role_label || "Light")}</span>
+                  <span id="lhub_badge_${sid}" class="pill ok" style="font-size:10px;">ONLINE</span>
+                </div>
+                <div id="lhub_sub_${sid}" class="lamp-sub num">${escapeHtml(l.entity_id || l.id)}</div>
+              </div>
+            </div>
+            <label class="switch" aria-label="Toggle ${escapeHtml(l.name)}">
+              <input id="lhub_pwr_${sid}" type="checkbox">
+              <span class="switch-track"></span>
+            </label>
+          </div>
 
-      card.querySelector(`#lhub_pwr_${l.id}`)?.addEventListener("change", (ev) => {
-        manualLightCmd(l.id, { on: ev.target.checked });
-      });
-      card.querySelector(`#lhub_col_${l.id}`)?.addEventListener("input", (ev) => {
-        manualLightCmd(l.id, { on: true, rgb: ev.target.value });
-      });
-      card.querySelectorAll(".light-swatch-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const hex = btn.getAttribute("data-hex");
-          const cIn = document.getElementById(`lhub_col_${l.id}`);
-          if (cIn && hex) cIn.value = hex;
-          if (hex) manualLightCmd(l.id, { on: true, rgb: hex });
+          <div class="light-swatches">
+            <label class="color-picker-wrap" style="padding:3px 8px;" title="Pick any RGB color">
+              <input id="lhub_col_${sid}" type="color" value="#ffffff">
+              <span style="font-size:11px;">Color</span>
+            </label>
+            ${swHtml}
+          </div>
+
+          <div class="light-ctrl-sliders">
+            <div class="field">
+              <div class="field-head"><span>Brightness</span><span id="lhub_vbri_${sid}" class="field-val">0%</span></div>
+              <input id="lhub_bri_${sid}" type="range" min="0" max="100" step="2" value="0">
+            </div>
+            <div class="field">
+              <div class="field-head"><span>White (Kelvin)</span><span id="lhub_vk_${sid}" class="field-val">4200K</span></div>
+              <input id="lhub_k_${sid}" type="range" min="2700" max="6500" step="100" value="4200">
+            </div>
+          </div>
+
+          <div class="btn-cluster" style="justify-content:space-between;">
+            <div class="btn-cluster">
+              <button id="lhub_id_${sid}" type="button" class="btn btn-sm">Identify</button>
+              <button id="lhub_ov_${sid}" type="button" class="btn btn-sm hidden">Clear Override</button>
+            </div>
+            <button id="lhub_del_${sid}" type="button" class="btn btn-sm" title="Remove light from MacAmbient">Delete</button>
+          </div>
+        `;
+        grid.appendChild(card);
+
+        card.querySelector(`#lhub_pwr_${l.id}`)?.addEventListener("change", (ev) => {
+          manualLightCmd(l.id, { on: ev.target.checked });
         });
-      });
-      card.querySelector(`#lhub_bri_${l.id}`)?.addEventListener("input", (ev) => {
-        const pct = parseInt(ev.target.value, 10);
-        const lbl = document.getElementById(`lhub_vbri_${l.id}`);
-        if (lbl) lbl.textContent = `${pct}%`;
-        manualLightCmd(l.id, { on: pct > 0, brightness: Math.round((pct / 100) * 255) });
-      });
-      card.querySelector(`#lhub_k_${l.id}`)?.addEventListener("input", (ev) => {
-        const k = parseInt(ev.target.value, 10);
-        const lbl = document.getElementById(`lhub_vk_${l.id}`);
-        if (lbl) lbl.textContent = `${k}K`;
-        manualLightCmd(l.id, { on: true, kelvin: k });
-      });
-      card.querySelector(`#lhub_id_${l.id}`)?.addEventListener("click", () => identifyLight(l.id));
-      card.querySelector(`#lhub_ov_${l.id}`)?.addEventListener("click", () => clearOverride(l.id));
+        card.querySelector(`#lhub_col_${l.id}`)?.addEventListener("input", (ev) => {
+          manualLightCmd(l.id, { on: true, rgb: ev.target.value });
+        });
+        card.querySelectorAll(".light-swatch-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const hex = btn.getAttribute("data-hex");
+            const cIn = document.getElementById(`lhub_col_${l.id}`);
+            if (cIn && hex) cIn.value = hex;
+            if (hex) manualLightCmd(l.id, { on: true, rgb: hex });
+          });
+        });
+        card.querySelector(`#lhub_bri_${l.id}`)?.addEventListener("input", (ev) => {
+          const pct = parseInt(ev.target.value, 10);
+          const lbl = document.getElementById(`lhub_vbri_${l.id}`);
+          if (lbl) lbl.textContent = `${pct}%`;
+          manualLightCmd(l.id, { on: pct > 0, brightness: Math.round((pct / 100) * 255) });
+        });
+        card.querySelector(`#lhub_k_${l.id}`)?.addEventListener("input", (ev) => {
+          const k = parseInt(ev.target.value, 10);
+          const lbl = document.getElementById(`lhub_vk_${l.id}`);
+          if (lbl) lbl.textContent = `${k}K`;
+          manualLightCmd(l.id, { on: true, kelvin: k });
+        });
+        card.querySelector(`#lhub_id_${l.id}`)?.addEventListener("click", () => identifyLight(l.id));
+        card.querySelector(`#lhub_ov_${l.id}`)?.addEventListener("click", () => clearOverride(l.id));
+        const delBtn = card.querySelector(`#lhub_del_${l.id}`);
+        delBtn?.addEventListener("click", () => requestDeleteLight(l.id, delBtn));
+      }
     }
     lightsHubBuiltKey = key;
+    if (haImportOpen) renderHaImportList();
   }
 
   for (const l of lights) {
@@ -6297,21 +6624,80 @@ function drawMusicEdgeVisualizer(dt) {
   }
 }
 
+function paintMusicDotOrb(orb, r, g, b, bri) {
+  const level = Math.max(0, Math.min(1, bri / 255));
+  if (level > 0.015) {
+    const ri = Math.max(0, Math.min(255, Math.round(r)));
+    const gi = Math.max(0, Math.min(255, Math.round(g)));
+    const bi = Math.max(0, Math.min(255, Math.round(b)));
+    // Mix core luminance slightly so low brightness looks dimmer and peaks glow vividly
+    const lumScale = 0.42 + 0.58 * Math.pow(level, 0.65);
+    const cr = Math.round(ri * lumScale);
+    const cg = Math.round(gi * lumScale);
+    const cb = Math.round(bi * lumScale);
+    const hr = Math.min(255, Math.round(cr + (255 - cr) * (0.28 + 0.34 * level)));
+    const hg = Math.min(255, Math.round(cg + (255 - cg) * (0.28 + 0.34 * level)));
+    const hb = Math.min(255, Math.round(cb + (255 - cb) * (0.28 + 0.34 * level)));
+    const spread = Math.round(6 + level * 18);
+    const haloAlpha = (0.35 + level * 0.60).toFixed(2);
+    const scale = (0.94 + level * 0.28).toFixed(3);
+    orb.style.background = `radial-gradient(circle at 35% 30%, rgb(${hr},${hg},${hb}) 0%, rgb(${cr},${cg},${cb}) 62%, rgba(${cr},${cg},${cb},0.85) 100%)`;
+    orb.style.boxShadow = `0 0 ${spread}px rgba(${ri},${gi},${bi},${haloAlpha}), 0 0 ${Math.round(spread * 0.45)}px rgba(${hr},${hg},${hb},${(level * 0.55).toFixed(2)})`;
+    orb.style.borderColor = `rgba(255,255,255,${(0.45 + level * 0.48).toFixed(2)})`;
+    orb.style.transform = `scale(${scale})`;
+  } else {
+    orb.style.background = "rgba(255,255,255,0.10)";
+    orb.style.boxShadow = "none";
+    orb.style.borderColor = "rgba(255,255,255,0.26)";
+    orb.style.transform = "scale(0.88)";
+  }
+}
+
+function animateMusicLiveOrbs(dt) {
+  const rise = 1 - Math.exp(-36 * dt);
+  const fall = 1 - Math.exp(-15 * dt);
+  const colAlpha = 1 - Math.exp(-26 * dt);
+  for (const [lid, tgt] of Object.entries(anim.liveDotTargets)) {
+    const orb = document.getElementById(`mlive_orb_${lid}`);
+    if (!orb) continue;
+    let cur = anim.liveDotSmooth[lid];
+    if (!cur) {
+      cur = { r: tgt.r, g: tgt.g, b: tgt.b, bri: tgt.bri };
+      anim.liveDotSmooth[lid] = cur;
+    } else {
+      const bAlpha = tgt.bri >= cur.bri ? rise : fall;
+      cur.bri += (tgt.bri - cur.bri) * bAlpha;
+      if (cur.bri < 0.8 && tgt.bri <= 0) cur.bri = 0;
+      if (tgt.bri > 0) {
+        cur.r += (tgt.r - cur.r) * colAlpha;
+        cur.g += (tgt.g - cur.g) * colAlpha;
+        cur.b += (tgt.b - cur.b) * colAlpha;
+      }
+    }
+    paintMusicDotOrb(orb, cur.r, cur.g, cur.b, cur.bri);
+  }
+}
+
 function renderMusicLiveOrbs(s) {
   const box = document.getElementById("musicLiveOrbs");
   if (!box) return;
   const allLights = (s.lights && s.lights.length)
     ? s.lights
     : [
-        { id: "monitor_left", name: "Monitor Left", enabled: s.left?.enabled, rgb: s.left?.rgb || [0,0,0], brightness: s.left?.brightness || 0 },
-        { id: "monitor_right", name: "Monitor Right", enabled: s.right?.enabled, rgb: s.right?.rgb || [0,0,0], brightness: s.right?.brightness || 0 },
+        { id: "monitor_left", name: "Monitor Left", enabled: s.left?.enabled, available: s.left?.available, overridden: s.left?.overridden, rgb: s.left?.rgb || [0,0,0], brightness: s.left?.brightness || 0 },
+        { id: "monitor_right", name: "Monitor Right", enabled: s.right?.enabled, available: s.right?.available, overridden: s.right?.overridden, rgb: s.right?.rgb || [0,0,0], brightness: s.right?.brightness || 0 },
         ...(s.room_lights || [])
       ];
   const roleLabelMap = Object.fromEntries(QUICK_DOT_ROLES);
-  const activeLights = allLights.filter(l => Boolean(l.enabled));
+  // Only lights currently participating in the show (enabled, available in HA, not manually overridden)
+  const activeLights = allLights.filter(l =>
+    Boolean(l.enabled) && l.available !== false && !l.overridden
+  );
   const key = activeLights.map(l => l.id).join("|");
   if (key !== musicLiveOrbsKey) {
     box.innerHTML = "";
+    anim.liveDotTargets = {};
+    anim.liveDotSmooth = {};
     if (!activeLights.length) {
       box.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">No active lights in show</span>`;
     } else {
@@ -6343,12 +6729,26 @@ function renderMusicLiveOrbs(s) {
     musicLiveOrbsKey = key;
   }
 
+  const musicStates = s.music_telemetry?.light_states || {};
+  const isMusicMode = s.mode === "music";
+
   for (const l of activeLights) {
     const btn = document.getElementById(`mlive_btn_${l.id}`);
     const orb = document.getElementById(`mlive_orb_${l.id}`);
-    const lit = Boolean(s.enabled && l.enabled && (l.brightness || 0) > 0);
-    const rgb = l.rgb || [0, 0, 0];
-    const pct = Math.round(((l.brightness || 0) / 255) * 100);
+    const mSt = musicStates[l.id];
+
+    // Prefer real-time Music Engine output in Music mode (also works live when lights sync is paused),
+    // otherwise reflect the fixture's actual current color & brightness.
+    let rgb = l.rgb || [0, 0, 0];
+    let bri = Number(l.brightness) || 0;
+    if (isMusicMode && mSt) {
+      if (s.enabled || s.music_telemetry?.active) {
+        rgb = mSt.rgb || rgb;
+        bri = Number(mSt.brightness) || 0;
+      }
+    }
+
+    const pct = Math.round((bri / 255) * 100);
     const roleId = s.music_settings?.lights?.[l.id]?.role || "wash";
     const roleTxt = roleLabelMap[roleId] || roleId;
     if (btn) {
@@ -6356,20 +6756,15 @@ function renderMusicLiveOrbs(s) {
       btn.dataset.tip = tipText;
       btn.title = tipText;
     }
-    if (orb) {
-      if (lit) {
-        const spread = 8 + Math.round((pct / 100) * 14);
-        const scale = (0.95 + (pct / 100) * 0.22).toFixed(2);
-        orb.style.background = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-        orb.style.boxShadow = `0 0 ${spread}px rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.92)`;
-        orb.style.borderColor = "rgba(255,255,255,0.85)";
-        orb.style.transform = `scale(${scale})`;
-      } else {
-        orb.style.background = "rgba(255,255,255,0.14)";
-        orb.style.boxShadow = "none";
-        orb.style.borderColor = "rgba(255,255,255,0.28)";
-        orb.style.transform = "scale(0.9)";
-      }
+    anim.liveDotTargets[l.id] = {
+      r: Number(rgb[0]) || 0,
+      g: Number(rgb[1]) || 0,
+      b: Number(rgb[2]) || 0,
+      bri
+    };
+    if (orb && !anim.liveDotSmooth[l.id]) {
+      anim.liveDotSmooth[l.id] = { ...anim.liveDotTargets[l.id] };
+      paintMusicDotOrb(orb, rgb[0] || 0, rgb[1] || 0, rgb[2] || 0, bri);
     }
   }
 }

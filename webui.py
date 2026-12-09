@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import json
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlparse
@@ -101,6 +102,9 @@ class ControllerProtocol(Protocol):
     ) -> bool: ...
     async def manual_all_lights_power(self, on: bool) -> None: ...
     async def manual_apply_mood(self, mood: str) -> None: ...
+    async def discover_ha_lights(self) -> dict[str, Any]: ...
+    async def import_ha_lights(self, items: Sequence[Any]) -> list[dict[str, Any]]: ...
+    async def delete_light(self, light_id: str) -> bool: ...
     def update_settings(self, settings: dict[str, Any]) -> None: ...
     def apply_preset(self, name: str) -> None: ...
     def clear_manual_override(self, light_id: str | None = None) -> None: ...
@@ -152,6 +156,10 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     @app.get("/api/apps")
     async def api_apps() -> JSONResponse:
         return JSONResponse({"apps": controller.get_running_apps()})
+
+    @app.get("/api/ha/lights")
+    async def api_ha_lights() -> JSONResponse:
+        return JSONResponse(await controller.discover_ha_lights())
 
     @app.get("/api/cover")
     async def api_cover() -> Response:
@@ -216,8 +224,9 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                     last_payload = serialized
                     last_sent_ts = now
 
-                music_live = snap.get("mode") == "music" and bool(
-                    (snap.get("music_telemetry") or {}).get("active")
+                music_live = snap.get("mode") == "music" and (
+                    bool(snap.get("enabled"))
+                    or bool((snap.get("music_telemetry") or {}).get("active"))
                 )
                 idle = not snap.get("enabled") or snap.get("mode") == "bias"
                 wait_sec = 0.04 if music_live else (0.25 if idle else 0.08)
@@ -380,6 +389,14 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                     await controller.manual_all_lights_power(bool(msg.get("on", True)))
                 elif action == "lights_manual_mood":
                     await controller.manual_apply_mood(str(msg.get("mood", "warm_relax")))
+                elif action == "import_ha_lights":
+                    raw_lights = msg.get("lights")
+                    if isinstance(raw_lights, list):
+                        await controller.import_ha_lights(raw_lights)
+                elif action == "delete_light":
+                    del_id = str(msg.get("id", "")).strip()
+                    if del_id:
+                        await controller.delete_light(del_id)
                 elif action == "update_settings":
                     settings = msg.get("settings")
                     if isinstance(settings, dict):

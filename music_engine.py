@@ -506,6 +506,7 @@ class MusicSyncEngine:
             "spectrum": [0] * 24,
             "spectrum_l": [0] * 16,
             "spectrum_r": [0] * 16,
+            "light_states": {},
         }
 
     @staticmethod
@@ -1395,6 +1396,13 @@ class MusicSyncEngine:
             "spectrum": [int(round(float(v) * 100.0)) for v in self._spec_m],
             "spectrum_l": [int(round(float(v) * 100.0)) for v in self._spec_l],
             "spectrum_r": [int(round(float(v) * 100.0)) for v in self._spec_r],
+            "light_states": {
+                lid: {
+                    "rgb": [int(out.state.rgb[0]), int(out.state.rgb[1]), int(out.state.rgb[2])],
+                    "brightness": int(out.state.brightness),
+                }
+                for lid, out in outputs.items()
+            },
         }
         return outputs
 

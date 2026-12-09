@@ -437,6 +437,9 @@ class HomeAssistantClient:
                 continue
             attrs = item.get("attributes")
             attr_map = attrs if isinstance(attrs, dict) else {}
+            state_val = str(item.get("state") or "unknown")
+            self._update_entity_availability(entity_id, item)
+            self._cache_entity_features(entity_id, item)
             modes_raw = attr_map.get("supported_color_modes")
             modes = [str(m) for m in modes_raw] if isinstance(modes_raw, list) else []
             capability = resolve_color_capability(modes)
@@ -446,7 +449,8 @@ class HomeAssistantClient:
                 {
                     "entity_id": entity_id,
                     "name": str(attr_map.get("friendly_name") or entity_id),
-                    "state": str(item.get("state") or "unknown"),
+                    "state": state_val,
+                    "available": state_val not in ("unavailable", "unknown"),
                     "supported_color_modes": modes,
                     "color_capability": capability,
                     "min_kelvin": int(min_k) if isinstance(min_k, (int, float)) else 2000,

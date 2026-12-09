@@ -9,8 +9,9 @@ import secrets
 import threading
 import time
 import webbrowser
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import AppKit
 import objc
@@ -37,10 +38,12 @@ from mac_integration import (
 from models import (
     AppConfig,
     AppProfileRule,
+    ColorCapability,
     CustomMusicPalette,
     FlashPattern,
     LightFixtureConfig,
     MusicConfig,
+    MusicLightConfig,
     MusicSongProfile,
     MusicTriggerRule,
     OperationMode,
@@ -1175,6 +1178,160 @@ class AmbientController:
                 col = neon_palette[idx % len(neon_palette)]
                 await self.manual_control_light(lt.id, on=True, rgb=col, brightness=190)
 
+    def _make_unique_light_id(self, entity_id: str) -> str:
+        raw = entity_id.split(".", 1)[-1]
+        base = "".join(ch if (ch.isalnum() or ch in ("_", "-")) else "_" for ch in raw).strip("_")
+        if not base:
+            base = "ha_light"
+        existing = {lt.id for lt in self.app_cfg.lights}
+        if base not in existing:
+            return base
+        idx = 2
+        while f"{base}_{idx}" in existing:
+            idx += 1
+        return f"{base}_{idx}"
+
+    async def discover_ha_lights(self) -> dict[str, Any]:
+        if not self.ha.connected:
+            return {"connected": False, "lights": []}
+        discovered = await self.ha.discover_lights()
+        existing_entities = {
+            lt.entity_id for lt in self.app_cfg.lights if lt.transport == "ha" and lt.entity_id
+        }
+        enriched: list[dict[str, Any]] = []
+        for item in discovered:
+            eid = str(item.get("entity_id") or "")
+            enriched.append({**item, "already_imported": eid in existing_entities})
+        return {"connected": True, "lights": enriched}
+
+    async def import_ha_lights(self, items: Sequence[Any]) -> list[dict[str, Any]]:
+        if not items:
+            return []
+        existing_entities = {
+            lt.entity_id for lt in self.app_cfg.lights if lt.transport == "ha" and lt.entity_id
+        }
+        discovered_by_id: dict[str, dict[str, Any]] = {}
+        if self.ha.connected:
+            with contextlib.suppress(Exception):
+                for entry in await self.ha.discover_lights():
+                    eid = str(entry.get("entity_id") or "")
+                    if eid:
+                        discovered_by_id[eid] = entry
+
+        added: list[dict[str, Any]] = []
+        layout = self.app_cfg.room_layout
+        for raw_item in items:
+            if isinstance(raw_item, str):
+                entity_id = raw_item.strip()
+                item_dict: dict[str, Any] = {}
+            elif isinstance(raw_item, dict):
+                entity_id = str(raw_item.get("entity_id") or "").strip()
+                item_dict = raw_item
+            else:
+                continue
+
+            if not entity_id.startswith("light.") or entity_id in existing_entities:
+                continue
+
+            meta = discovered_by_id.get(entity_id, {})
+            friendly = str(item_dict.get("name") or meta.get("name") or entity_id).strip()
+            raw_role = str(item_dict.get("role") or "ambient").strip().lower()
+            role: Literal["monitor", "ambient"] = (
+                "monitor" if raw_role == "monitor" else "ambient"
+            )
+            raw_cap = str(
+                item_dict.get("color_capability") or meta.get("color_capability") or "rgb"
+            )
+            cap: ColorCapability = (
+                raw_cap  # type: ignore[assignment]
+                if raw_cap in ("rgb", "color_temp", "brightness", "onoff")
+                else "rgb"
+            )
+            min_k_raw = item_dict.get("min_kelvin", meta.get("min_kelvin", 2000))
+            max_k_raw = item_dict.get("max_kelvin", meta.get("max_kelvin", 6500))
+            min_k = max(1500, min(6500, int(min_k_raw)))
+            max_k = max(min_k, min(9000, int(max_k_raw)))
+
+            new_id = self._make_unique_light_id(entity_id)
+            offset_idx = len(self.app_cfg.lights)
+            x_cm = round(
+                min(layout.width_cm - 25.0, max(25.0, 70.0 + (offset_idx % 5) * 60.0)), 1
+            )
+            y_cm = round(
+                min(layout.height_cm - 25.0, max(25.0, 95.0 + (offset_idx // 5) * 45.0)), 1
+            )
+
+            fixture = LightFixtureConfig(
+                id=new_id,
+                name=friendly[:64],
+                entity_id=entity_id,
+                transport="ha",
+                role=role,
+                role_label="Screen" if role == "monitor" else "Room",
+                enabled=True,
+                x_cm=x_cm,
+                y_cm=y_cm,
+                height_z=0.55,
+                spatial_auto=True,
+                brightness_scale=1.0 if role == "monitor" else 0.70,
+                smoothing_scale=1.0 if role == "monitor" else 0.50,
+                min_interval=0.0 if role == "monitor" else 0.20,
+                transition_mult=1.0 if role == "monitor" else 1.5,
+                extraction_mode="average" if role == "monitor" else "accent",
+                color_capability=cap,
+                min_kelvin=min_k,
+                max_kelvin=max_k,
+            )
+            self.app_cfg.lights.append(fixture)
+            existing_entities.add(entity_id)
+            self.light_states[new_id] = ZoneState()
+            default_ml = MusicLightConfig()
+            self.app_cfg.music.lights[new_id] = default_ml
+            self.music_cfg.setdefault("lights", {})[new_id] = default_ml.model_dump(mode="python")
+            added.append({"id": new_id, "entity_id": entity_id, "name": fixture.name})
+
+        if not added:
+            return []
+
+        apply_spatial_layout(
+            self.app_cfg.lights,
+            self.app_cfg.room_layout,
+            monitor_zone_width=self.app_cfg.color.zone_width,
+        )
+        managed = [
+            lt.entity_id for lt in self.app_cfg.lights if lt.transport == "ha" and lt.entity_id
+        ]
+        await self.ha.set_managed_lights(managed)
+        self._music_settings_rev += 1
+        self._sync_monitor_preview_states()
+        self._invalidate_all_outputs()
+        self._schedule_autosave(0.1)
+        return added
+
+    async def delete_light(self, light_id: str) -> bool:
+        target = self._find_light(light_id)
+        if target is None:
+            return False
+        self.app_cfg.lights = [lt for lt in self.app_cfg.lights if lt.id != light_id]
+        self.light_states.pop(light_id, None)
+        self._manual_overrides.pop(light_id, None)
+        self._last_bias_sent.pop(light_id, None)
+        self._last_accent_sent.pop(light_id, None)
+        self._last_alert_sent.pop(light_id, None)
+        self.app_cfg.music.lights.pop(light_id, None)
+        ml_map = self.music_cfg.get("lights")
+        if isinstance(ml_map, dict):
+            ml_map.pop(light_id, None)
+        managed = [
+            lt.entity_id for lt in self.app_cfg.lights if lt.transport == "ha" and lt.entity_id
+        ]
+        await self.ha.set_managed_lights(managed)
+        self._music_settings_rev += 1
+        self._sync_monitor_preview_states()
+        self._invalidate_all_outputs()
+        self._schedule_autosave(0.1)
+        return True
+
     def toggle_accent_freeze_current(self) -> None:
         if self.accent_settings.frozen_rgb is not None:
             self.set_accent_freeze(None)
@@ -1676,7 +1833,11 @@ class AmbientController:
         light_ids = [lt.id for lt in self.app_cfg.lights]
         light_map = {lt.id: lt for lt in self.app_cfg.lights}
         enabled_map = {
-            lt.id: bool(lt.enabled and not self._is_overridden(lt.id, now_mono))
+            lt.id: bool(
+                lt.enabled
+                and not self._is_overridden(lt.id, now_mono)
+                and (lt.transport != "ha" or self.ha.is_entity_available(lt.entity_id))
+            )
             for lt in self.app_cfg.lights
         }
         gain_map: dict[str, dict[str, float]] = {}
