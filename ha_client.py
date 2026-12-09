@@ -16,7 +16,7 @@ import websockets
 from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed, WebSocketException
 
-from color_engine import estimate_kelvin_from_rgb
+from color_engine import estimate_kelvin_from_rgb, kelvin_to_srgb_unit
 from models import ColorCapability, LightTelemetry
 
 logger = logging.getLogger(__name__)
@@ -139,6 +139,7 @@ class HomeAssistantClient:
         on_sun_elevation: Callable[[float | None], Awaitable[None]] | None = None,
         on_external_light_change: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None,
         on_light_available: Callable[[str], Awaitable[None]] | None = None,
+        on_light_state_changed: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None,
         on_connected: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.ws_url = self._build_ws_url(url)
@@ -153,6 +154,7 @@ class HomeAssistantClient:
         self.on_sun_elevation = on_sun_elevation
         self.on_external_light_change = on_external_light_change
         self.on_light_available = on_light_available
+        self.on_light_state_changed = on_light_state_changed
         self.on_connected = on_connected
 
         self._ws: ClientConnection | None = None
@@ -170,7 +172,9 @@ class HomeAssistantClient:
         self._recent_commands: dict[str, tuple[float, LightCommand]] = {}
         self._recent_history: dict[str, deque[tuple[float, LightCommand]]] = {}
         self._entity_supports_transition: dict[str, bool] = {}
+        self._entity_supports_color_temp: dict[str, bool] = {}
         self._entity_available: dict[str, bool] = {}
+        self._entity_states: dict[str, dict[str, Any]] = {}
         self._suppress_override_until: float = 0.0
         self._msg_id: int = 1
         self.connected: bool = False
@@ -444,6 +448,84 @@ class HomeAssistantClient:
             return False
         return self._entity_available.get(entity_id, True)
 
+    def supports_color_temp(self, entity_id: str) -> bool:
+        if not entity_id:
+            return False
+        return self._entity_supports_color_temp.get(entity_id, True)
+
+    def get_entity_state(self, entity_id: str) -> dict[str, Any] | None:
+        if not entity_id:
+            return None
+        st = self._entity_states.get(entity_id)
+        return dict(st) if st is not None else None
+
+    def get_all_light_states(self) -> dict[str, dict[str, Any]]:
+        return {k: dict(v) for k, v in self._entity_states.items()}
+
+    @classmethod
+    def _normalize_ha_light_state(cls, state_obj: dict[str, Any]) -> dict[str, Any]:
+        raw_state = state_obj.get("state")
+        state_str = str(raw_state).lower() if raw_state is not None else "unavailable"
+        available = state_str not in ("", "unavailable", "unknown")
+        is_on = state_str == "on"
+        attrs_raw = state_obj.get("attributes")
+        attrs = attrs_raw if isinstance(attrs_raw, dict) else {}
+
+        color_mode_raw = attrs.get("color_mode")
+        color_mode = str(color_mode_raw) if isinstance(color_mode_raw, str) else None
+        kelvin_raw = attrs.get("color_temp_kelvin")
+        kelvin = int(round(float(kelvin_raw))) if isinstance(kelvin_raw, (int, float)) else None
+
+        if is_on:
+            bri_raw = attrs.get("brightness")
+            brightness = (
+                max(0, min(255, int(round(float(bri_raw)))))
+                if isinstance(bri_raw, (int, float))
+                else 255
+            )
+            rep_rgb = cls._extract_reported_rgb(attrs)
+            if rep_rgb is not None:
+                rgb = [
+                    max(0, min(255, rep_rgb[0])),
+                    max(0, min(255, rep_rgb[1])),
+                    max(0, min(255, rep_rgb[2])),
+                ]
+            elif kelvin is not None:
+                ur, ug, ub = kelvin_to_srgb_unit(float(kelvin))
+                rgb = [
+                    max(0, min(255, int(round(ur * 255.0)))),
+                    max(0, min(255, int(round(ug * 255.0)))),
+                    max(0, min(255, int(round(ub * 255.0)))),
+                ]
+            else:
+                rgb = [255, 244, 228]
+        else:
+            brightness = 0
+            rgb = [0, 0, 0]
+
+        last_updated = str(
+            state_obj.get("last_updated") or state_obj.get("last_changed") or ""
+        )
+        return {
+            "state": state_str,
+            "is_on": is_on,
+            "available": available,
+            "brightness": brightness,
+            "rgb": rgb,
+            "color_temp_kelvin": kelvin,
+            "color_mode": color_mode,
+            "last_updated": last_updated or None,
+        }
+
+    def _cache_light_state(
+        self, entity_id: str, state_obj: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        if not entity_id.startswith("light."):
+            return None
+        norm = self._normalize_ha_light_state(state_obj)
+        self._entity_states[entity_id] = norm
+        return norm
+
     def _update_entity_availability(self, entity_id: str, state_obj: dict[str, Any]) -> bool:
         """Tracks HA entity availability and clears queued commands when unavailable."""
         if not entity_id.startswith("light."):
@@ -479,6 +561,10 @@ class HomeAssistantClient:
         if isinstance(features, (int, float)):
             # Home Assistant LightEntityFeature.TRANSITION == 32
             self._entity_supports_transition[entity_id] = bool(int(features) & 32)
+        modes_raw = attrs.get("supported_color_modes")
+        if isinstance(modes_raw, list) and modes_raw:
+            modes = {str(m).lower() for m in modes_raw}
+            self._entity_supports_color_temp[entity_id] = "color_temp" in modes
 
     async def _fetch_initial_states(self) -> None:
         res = await self._send_wait({"type": "get_states"}, max_wait=5.0)
@@ -497,12 +583,22 @@ class HomeAssistantClient:
                 if entity_id.startswith("light."):
                     seen_lights.add(entity_id)
                     self._update_entity_availability(entity_id, item)
+                    live = self._cache_light_state(entity_id, item)
+                    if (
+                        live is not None
+                        and entity_id in self._managed_lights
+                        and self.on_light_state_changed is not None
+                    ):
+                        await self.on_light_state_changed(entity_id, dict(live))
                 self._cache_entity_features(entity_id, item)
             if entity_id in non_light:
                 await self._dispatch_entity_state(str(entity_id), item, is_initial=True)
         for ent in self._managed_lights:
             if ent.startswith("light.") and ent not in seen_lights:
                 self._update_entity_availability(ent, {"state": None})
+                live = self._cache_light_state(ent, {"state": None})
+                if live is not None and self.on_light_state_changed is not None:
+                    await self.on_light_state_changed(ent, dict(live))
 
     async def discover_lights(self) -> list[dict[str, Any]]:
         """Queries HA for all light.* entities with friendly names and color capabilities."""
@@ -522,6 +618,7 @@ class HomeAssistantClient:
             attr_map = attrs if isinstance(attrs, dict) else {}
             state_val = str(item.get("state") or "unknown")
             self._update_entity_availability(entity_id, item)
+            self._cache_light_state(entity_id, item)
             self._cache_entity_features(entity_id, item)
             modes_raw = attr_map.get("supported_color_modes")
             modes = [str(m) for m in modes_raw] if isinstance(modes_raw, list) else []
@@ -856,7 +953,14 @@ class HomeAssistantClient:
         from_state: dict[str, Any] | None = None,
     ) -> None:
         recovered = self._update_entity_availability(entity_id, state_obj)
+        live_state = self._cache_light_state(entity_id, state_obj)
         self._cache_entity_features(entity_id, state_obj)
+        if (
+            live_state is not None
+            and entity_id in self._managed_lights
+            and self.on_light_state_changed is not None
+        ):
+            await self.on_light_state_changed(entity_id, dict(live_state))
         if recovered and not is_initial and self.on_light_available is not None:
             await self.on_light_available(entity_id)
         state_val = state_obj.get("state")
@@ -1131,17 +1235,30 @@ class HomeAssistantClient:
                     data["transition"] = cmd.transition
 
             if cmd.capability == "rgb":
-                if cmd.color_temp_kelvin is not None:
+                use_native_ct = (
+                    cmd.color_temp_kelvin is not None
+                    and self._entity_supports_color_temp.get(cmd.entity_id, True)
+                )
+                if use_native_ct and cmd.color_temp_kelvin is not None:
                     clamped_k = max(cmd.min_kelvin, min(cmd.max_kelvin, int(cmd.color_temp_kelvin)))
                     data["color_temp_kelvin"] = clamped_k
-                elif cmd.hs_no_brightness:
-                    hue, sat, _ = colorsys.rgb_to_hsv(
-                        cmd.rgb[0] / 255.0, cmd.rgb[1] / 255.0, cmd.rgb[2] / 255.0
-                    )
-                    data.pop("brightness", None)
-                    data["hs_color"] = [round(hue * 360.0, 1), round(sat * 100.0, 1)]
                 else:
-                    data["rgb_color"] = [cmd.rgb[0], cmd.rgb[1], cmd.rgb[2]]
+                    eff_rgb = cmd.rgb
+                    if cmd.color_temp_kelvin is not None and not any(eff_rgb):
+                        ur, ug, ub = kelvin_to_srgb_unit(float(cmd.color_temp_kelvin))
+                        eff_rgb = (
+                            max(0, min(255, int(round(ur * 255.0)))),
+                            max(0, min(255, int(round(ug * 255.0)))),
+                            max(0, min(255, int(round(ub * 255.0)))),
+                        )
+                    if cmd.hs_no_brightness:
+                        hue, sat, _ = colorsys.rgb_to_hsv(
+                            eff_rgb[0] / 255.0, eff_rgb[1] / 255.0, eff_rgb[2] / 255.0
+                        )
+                        data.pop("brightness", None)
+                        data["hs_color"] = [round(hue * 360.0, 1), round(sat * 100.0, 1)]
+                    else:
+                        data["rgb_color"] = [eff_rgb[0], eff_rgb[1], eff_rgb[2]]
             elif cmd.capability == "color_temp":
                 kelvin = (
                     int(cmd.color_temp_kelvin)

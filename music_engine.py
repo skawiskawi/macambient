@@ -361,6 +361,7 @@ MUSIC_SCENES: dict[str, dict[str, Any]] = {
 def default_music_config() -> dict[str, Any]:
     return {
         "capture_system_audio": True,
+        "no_effects": False,
         "palette": "pure_white",
         "scene": "club_strobe",
         "sensitivity": 1.7,
@@ -577,10 +578,15 @@ class MusicSyncEngine:
 
     def set_dynamic_palette(self, colors: list[tuple[int, int, int]] | None) -> None:
         if colors and len(colors) >= 4:
-            self._dynamic_palette = list(colors[:4])
-            self.invalidate_light()
-        elif colors is None:
+            new_pal = [(int(c[0]), int(c[1]), int(c[2])) for c in colors[:4]]
+            if new_pal != self._dynamic_palette:
+                self._dynamic_palette = new_pal
+                if self.cfg.get("palette") == "cover_art":
+                    self.invalidate_light()
+        elif colors is None and self._dynamic_palette is not None:
             self._dynamic_palette = None
+            if self.cfg.get("palette") == "cover_art":
+                self.invalidate_light()
 
     def _find_custom_palette(self, palette_id: str) -> dict[str, Any] | None:
         custom_list = self.cfg.get("custom_palettes")
@@ -1040,7 +1046,8 @@ class MusicSyncEngine:
         }
 
         # Gated Strobe / Blinder
-        strobe_enabled = bool(self.cfg.get("strobe_enabled", True))
+        no_effects = bool(self.cfg.get("no_effects", False))
+        strobe_enabled = bool(self.cfg.get("strobe_enabled", True)) and not no_effects
         strobe_thr = float(self.cfg.get("strobe_threshold", 0.62))
         cooldown_s = max(0.14, float(self.cfg.get("strobe_cooldown_ms", 280)) / 1000.0)
         duration_s = max(0.06, float(self.cfg.get("strobe_duration_ms", 115)) / 1000.0)
@@ -1049,7 +1056,7 @@ class MusicSyncEngine:
             self._strobe_timestamps.popleft()
 
         strobe_firing = False
-        if self.live_hold_strobe:
+        if not no_effects and self.live_hold_strobe:
             strobe_firing = (int(now * 8) % 2) == 0
         elif (
             strobe_enabled
@@ -1122,12 +1129,62 @@ class MusicSyncEngine:
 
             if self.live_blackout:
                 st = ZoneState(rgb=(0, 0, 0), brightness=0, is_black=True)
-                bo_onoff = on_off_fx and role in ("strobe", "ping_pong_l", "ping_pong_r")
+                bo_onoff = (
+                    (not no_effects)
+                    and on_off_fx
+                    and role in ("strobe", "ping_pong_l", "ping_pong_r")
+                )
                 should = self._should_send(
                     lid, st, now, max_hz=12.0, force_deadband=1, on_off_only=bo_onoff
                 )
                 outputs[lid] = MusicLightOutput(
                     state=st, should_send=should, transition=0.0, on_off_only=bo_onoff
+                )
+                continue
+
+            if no_effects:
+                raw_lamp_col = lcfg.get("custom_color")
+                if isinstance(raw_lamp_col, (list, tuple)) and len(raw_lamp_col) >= 3:
+                    steady_rgb = (
+                        int(np.clip(int(raw_lamp_col[0]), 0, 255)),
+                        int(np.clip(int(raw_lamp_col[1]), 0, 255)),
+                        int(np.clip(int(raw_lamp_col[2]), 0, 255)),
+                    )
+                else:
+                    steady_rgb = palette[(self.palette_index + idx) % len(palette)]
+
+                if lock_bri:
+                    steady_bri = max(1, floor_bri)
+                elif floor_bri > 0:
+                    steady_bri = int(round(floor_bri + 0.50 * (ceil_bri - floor_bri)))
+                else:
+                    steady_bri = max(95, int(round(0.55 * ceil_bri)))
+                steady_bri = int(np.clip(steady_bri, 1, 255))
+
+                target_lab = linear_to_oklab_vec(srgb_u8_to_linear_vec(steady_rgb))
+                if lid not in self._ema_oklab:
+                    self._ema_oklab[lid] = target_lab
+                else:
+                    self._ema_oklab[lid] = 0.08 * target_lab + 0.92 * self._ema_oklab[lid]
+                out_rgb = linear_vec_to_srgb_u8(oklab_to_linear_vec(self._ema_oklab[lid]))
+
+                ov = gain_overrides.get(lid) or {}
+                r = out_rgb[0] * float(ov.get("gain_r", self.color_cfg.get("gain_r", 1.0)))
+                g = out_rgb[1] * float(ov.get("gain_g", self.color_cfg.get("gain_g", 1.0)))
+                b = out_rgb[2] * float(ov.get("gain_b", self.color_cfg.get("gain_b", 1.0)))
+                peak = max(r, g, b, 1e-6)
+                out_rgb = (
+                    int(np.clip(round((r / peak) * 255.0), 0, 255)),
+                    int(np.clip(round((g / peak) * 255.0), 0, 255)),
+                    int(np.clip(round((b / peak) * 255.0), 0, 255)),
+                )
+                state = ZoneState(rgb=out_rgb, brightness=steady_bri, is_black=False)
+                should_send = self._should_send(
+                    lid, state, now, max_hz=min(max_hz, 1.5), force_deadband=8
+                )
+                transition = 0.0 if disable_trans else 0.65
+                outputs[lid] = MusicLightOutput(
+                    state=state, should_send=should_send, transition=transition
                 )
                 continue
 
@@ -1390,7 +1447,8 @@ class MusicSyncEngine:
             "color_change_beats": change_every,
             "palette_index": self.palette_index,
             "strobe_firing": strobe_firing,
-            "live_hold_strobe": self.live_hold_strobe,
+            "no_effects": no_effects,
+            "live_hold_strobe": False if no_effects else self.live_hold_strobe,
             "live_blackout": self.live_blackout,
             "active_rules": active_rule_ids,
             "spectrum": [int(round(float(v) * 100.0)) for v in self._spec_m],

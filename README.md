@@ -73,6 +73,42 @@ On first launch, grant your terminal / Python runtime permissions under **System
 1. **Screen & System Audio Recording** — required for *Ambient Light* and *Music Sync*.
 2. **Automation** (Spotify / Music) — optional, used for album artwork, track metadata, and playback controls in *Music Sync*.
 
+## Home Assistant Performance Optimization (Recommended)
+
+Real-time **Ambient Light** and **Music Sync** send rapid color and brightness updates. By default, Home Assistant records every state change to its SQLite database (`recorder`) and `logbook`, which can slow down HA and fill up disk space.
+
+Add the following to your Home Assistant `configuration.yaml` (replace the entity IDs with your own lights) and restart Home Assistant:
+
+```yaml
+recorder:
+  exclude:
+    entities:
+      - light.desk_left
+      - light.desk_right
+      - light.room_lamp
+      - light.night_lamp
+      - light.moodlight
+
+logbook:
+  exclude:
+    entities:
+      - light.desk_left
+      - light.desk_right
+      - light.room_lamp
+      - light.night_lamp
+      - light.moodlight
+
+logger:
+  default: warning
+  logs:
+    custom_components.tuya_local: error
+```
+
+### Rate-Limit & Hardware Tips
+
+- **Tuya Local Wi-Fi bulbs:** Most Tuya ESP/Beken bulbs stably handle **5–8 updates/sec** over TCP. Keep **Max Hz** in *Music Sync → Advanced* around `5–8 Hz` to avoid socket drops (`unavailable` / `Network Error: 901`).
+- **30–60 FPS without Home Assistant limits:** Use **WLED** LED strips over **UDP (`udp_wled` / `udp_ddp`)** directly on your LAN, bypassing Home Assistant's WebSocket and TCP layers completely.
+
 ## REST API Examples
 
 Trigger a visual alert flash on your lights:

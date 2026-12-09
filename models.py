@@ -477,6 +477,7 @@ class MusicConfig(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     capture_system_audio: bool = True
+    no_effects: bool = False
     palette: str = "pure_white"
     scene: str = "club_strobe"
     sensitivity: float = Field(default=1.7, ge=0.4, le=3.5)

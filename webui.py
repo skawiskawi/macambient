@@ -102,6 +102,7 @@ class ControllerProtocol(Protocol):
         rgb: Any = None,
         brightness: int | None = None,
         kelvin: int | None = None,
+        immediate: bool = True,
     ) -> bool: ...
     async def manual_all_lights_power(self, on: bool) -> None: ...
     async def manual_apply_mood(self, mood: str) -> None: ...
@@ -392,6 +393,7 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                     raw_on = msg.get("on")
                     raw_bri = msg.get("brightness")
                     raw_k = msg.get("kelvin")
+                    raw_imm = msg.get("immediate", True)
                     with contextlib.suppress(ValueError):
                         await controller.manual_control_light(
                             str(msg.get("id", "")),
@@ -399,6 +401,7 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                             rgb=msg.get("rgb"),
                             brightness=int(raw_bri) if isinstance(raw_bri, (int, float)) else None,
                             kelvin=int(raw_k) if isinstance(raw_k, (int, float)) else None,
+                            immediate=bool(raw_imm),
                         )
                 elif action == "lights_all_power":
                     await controller.manual_all_lights_power(bool(msg.get("on", True)))

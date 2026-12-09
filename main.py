@@ -9,7 +9,7 @@ import secrets
 import threading
 import time
 import webbrowser
-from collections.abc import Sequence
+from collections.abc import Awaitable, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -238,6 +238,7 @@ class AmbientController:
         self._was_alert_active: bool = False
         self._last_test_sig: tuple[Any, ...] | None = None
         self._manual_overrides: dict[str, float] = {}
+        self._manual_optimistic_until: dict[str, float] = {}
 
         self.audio_analyzer = AudioAnalyzer(self.app_cfg.audio)
         cap_cfg = self.app_cfg.capture
@@ -280,6 +281,7 @@ class AmbientController:
             on_sun_elevation=self._on_sun_elevation,
             on_external_light_change=self._on_external_light_change,
             on_light_available=self._on_ha_light_available,
+            on_light_state_changed=self._on_ha_light_state_changed,
             on_connected=self._on_ha_connected,
         )
 
@@ -488,6 +490,33 @@ class AmbientController:
         if light is not None:
             self._invalidate_all_outputs(light.id)
 
+    async def _on_ha_light_state_changed(
+        self, entity_id: str, ha_state: dict[str, Any]
+    ) -> None:
+        light = self._find_light_by_entity(entity_id)
+        if light is None:
+            return
+        self._manual_optimistic_until.pop(light.id, None)
+        is_driven = (
+            self.enabled
+            and light.enabled
+            and not self._is_overridden(light.id)
+            and bool(ha_state.get("available", False))
+            and bool(ha_state.get("is_on", False))
+        )
+        if not is_driven:
+            raw_rgb = ha_state.get("rgb") or [0, 0, 0]
+            rgb_t = (
+                int(raw_rgb[0]) if len(raw_rgb) > 0 else 0,
+                int(raw_rgb[1]) if len(raw_rgb) > 1 else 0,
+                int(raw_rgb[2]) if len(raw_rgb) > 2 else 0,
+            )
+            bri = int(ha_state.get("brightness", 0))
+            self.light_states[light.id] = ZoneState(
+                rgb=rgb_t, brightness=bri, is_black=(bri <= 0)
+            )
+            self._sync_monitor_preview_states()
+
     async def _on_external_light_change(
         self, entity_id: str, state_obj: dict[str, Any]
     ) -> None:
@@ -573,6 +602,38 @@ class AmbientController:
         if self.app_cfg.home_assistant.restore_on_stop and self.ha.connected:
             await self.ha.restore_lights()
 
+    def _ensure_any_light_enabled(self) -> bool:
+        """Auto-enables currently-lit available lights (or all available) if none are enabled."""
+        if not self.app_cfg.lights or any(lt.enabled for lt in self.app_cfg.lights):
+            return False
+
+        lit_avail: list[LightFixtureConfig] = []
+        avail_all: list[LightFixtureConfig] = []
+        for lt in self.app_cfg.lights:
+            if lt.transport == "ha":
+                ha_st = self.ha.get_entity_state(lt.entity_id)
+                is_avail = (
+                    bool(ha_st.get("available", True))
+                    if ha_st is not None
+                    else self.ha.is_entity_available(lt.entity_id)
+                )
+                is_on = bool(ha_st.get("is_on", False)) if ha_st is not None else False
+            else:
+                is_avail = True
+                is_on = False
+            if is_avail:
+                avail_all.append(lt)
+                if is_on:
+                    lit_avail.append(lt)
+
+        targets = lit_avail or avail_all or list(self.app_cfg.lights)
+        for lt in targets:
+            lt.enabled = True
+            self._manual_overrides.pop(lt.id, None)
+            self.color_engine.reset_light(lt.id)
+            self._invalidate_all_outputs(lt.id)
+        return True
+
     async def set_enabled(self, state: bool, sync_ha: bool = True) -> None:
         self.enabled = bool(state)
         self.app_cfg.autostart = self.enabled
@@ -580,6 +641,7 @@ class AmbientController:
         self._last_test_sig = None
 
         if self.enabled:
+            self._ensure_any_light_enabled()
             self.clear_manual_override()
             self.color_engine.reset()
             self.music_engine.reset()
@@ -589,6 +651,7 @@ class AmbientController:
         else:
             if self.audio_capture.running:
                 await self.audio_capture.stop()
+            await self.capture.close()
             async with self._light_io_lock:
                 await self._restore_if_needed()
                 for lt in self.app_cfg.lights:
@@ -600,22 +663,30 @@ class AmbientController:
         self._schedule_autosave(0.2)
 
     async def activate_mode(self, mode: str) -> None:
+        auto_enabled = self._ensure_any_light_enabled()
         if mode in VALID_MODES and self.mode != mode:
             await self.set_mode(mode, sync_ha=True)
         if not self.enabled:
             await self.set_enabled(True, sync_ha=True)
+        elif auto_enabled:
+            self._schedule_autosave(0.2)
 
     async def set_mode(self, mode: str, sync_ha: bool = True) -> None:
         if mode not in VALID_MODES:
             return
         if self.mode == mode:
             return
-        if self.mode == "music" and mode != "music" and self.audio_capture.running:
+        prev_mode = self.mode
+        if prev_mode == "music" and mode != "music" and self.audio_capture.running:
             await self.audio_capture.stop()
+        if prev_mode in ("ambient", "accent") and mode not in ("ambient", "accent"):
+            await self.capture.close()
         self.test_mode = None
         self._last_test_sig = None
         self.mode = mode
         self.app_cfg.mode = mode
+        if self.enabled:
+            self._ensure_any_light_enabled()
         self.color_engine.reset()
         self.music_engine.reset()
         self.accent_engine.reset()
@@ -954,11 +1025,15 @@ class AmbientController:
         return True
 
     def update_music_settings(self, patch: dict[str, Any]) -> None:
-        self._capture_baseline_before_song_edit()
+        only_no_effects = set(patch.keys()) == {"no_effects"}
+        if not only_no_effects:
+            self._capture_baseline_before_song_edit()
         m = self.music_cfg
-        for k in ("capture_system_audio", "palette", "strobe_enabled"):
+        for k in ("capture_system_audio", "strobe_enabled", "no_effects"):
             if k in patch:
-                m[k] = patch[k]
+                m[k] = bool(patch[k])
+        if "palette" in patch:
+            m["palette"] = patch["palette"]
         for k in ("sensitivity", "strobe_threshold", "contrast_amount", "peak_white_boost"):
             if k in patch:
                 m[k] = float(patch[k])
@@ -968,7 +1043,8 @@ class AmbientController:
         if patch.get("palette") == "cover_art":
             self._schedule_coro(self.refresh_cover_art())
         self.music_engine.invalidate_light()
-        self._record_active_song_profile_if_playing()
+        if not only_no_effects:
+            self._record_active_song_profile_if_playing()
         self._schedule_autosave()
 
     def update_music_light(self, light_id: str, patch: dict[str, Any]) -> None:
@@ -1196,11 +1272,32 @@ class AmbientController:
         rgb: Any = None,
         brightness: int | None = None,
         kelvin: int | None = None,
+        immediate: bool = True,
     ) -> bool:
         light = self._find_light(light_id)
         if light is None:
             return False
+        now_mono = time.monotonic()
         cur = self.light_states.get(light_id, ZoneState())
+        optimistic_active = now_mono < self._manual_optimistic_until.get(light_id, 0.0)
+        ha_st = self.ha.get_entity_state(light.entity_id) if light.transport == "ha" else None
+        ha_is_on = bool(ha_st and ha_st.get("available") and ha_st.get("is_on"))
+        ha_rgb: tuple[int, int, int] = (0, 0, 0)
+        ha_bri = 0
+        ha_ct_k: int | None = None
+        if ha_is_on and ha_st is not None:
+            raw_rgb = ha_st.get("rgb")
+            if isinstance(raw_rgb, (list, tuple)) and len(raw_rgb) >= 3:
+                ha_rgb = (
+                    max(0, min(255, int(raw_rgb[0]))),
+                    max(0, min(255, int(raw_rgb[1]))),
+                    max(0, min(255, int(raw_rgb[2]))),
+                )
+            ha_bri = max(0, min(255, int(ha_st.get("brightness", 0))))
+            raw_k = ha_st.get("color_temp_kelvin")
+            if ha_st.get("color_mode") == "color_temp" and isinstance(raw_k, (int, float)):
+                ha_ct_k = int(round(float(raw_k)))
+
         kelvin_val: int | None = None
         if kelvin is not None:
             kelvin_val = max(int(light.min_kelvin), min(int(light.max_kelvin), int(kelvin)))
@@ -1213,7 +1310,16 @@ class AmbientController:
         elif rgb is not None:
             rgb_val = parse_color_input(rgb)
         else:
-            rgb_val = cur.rgb if any(cur.rgb) else (255, 236, 214)
+            if optimistic_active and any(cur.rgb):
+                rgb_val = cur.rgb
+            elif any(ha_rgb):
+                rgb_val = ha_rgb
+                if ha_ct_k is not None:
+                    kelvin_val = ha_ct_k
+            elif any(cur.rgb):
+                rgb_val = cur.rgb
+            else:
+                rgb_val = (255, 236, 214)
 
         if on is False:
             bri_val = 0
@@ -1222,31 +1328,51 @@ class AmbientController:
             bri_val = max(0, min(255, int(brightness)))
             turn_off = bri_val <= 0
         else:
-            bri_val = cur.brightness if cur.brightness > 0 else 190
+            if optimistic_active and cur.brightness > 0:
+                bri_val = cur.brightness
+            elif ha_bri > 0:
+                bri_val = ha_bri
+            elif cur.brightness > 0:
+                bri_val = cur.brightness
+            else:
+                bri_val = 190
             turn_off = False
 
         self.light_states[light_id] = ZoneState(rgb=rgb_val, brightness=bri_val, is_black=turn_off)
         self._sync_monitor_preview_states()
 
-        if self.enabled and self.app_cfg.home_assistant.manual_override_enabled:
-            timeout = max(60.0, float(self.app_cfg.home_assistant.manual_override_timeout_sec))
-            self._manual_overrides[light_id] = time.monotonic() + timeout
+        is_plain_power_on = (
+            on is True and rgb is None and brightness is None and kelvin is None
+        )
+        if (
+            self.enabled
+            and light.enabled
+            and self.app_cfg.home_assistant.manual_override_enabled
+        ):
+            if is_plain_power_on:
+                self._manual_overrides.pop(light_id, None)
+                self._invalidate_all_outputs(light_id)
+            else:
+                timeout = max(60.0, float(self.app_cfg.home_assistant.manual_override_timeout_sec))
+                self._manual_overrides[light_id] = now_mono + timeout
 
+        self._manual_optimistic_until[light_id] = now_mono + 1.2
         async with self._light_io_lock:
             await self._send_fixture(
                 light,
                 rgb_val,
                 bri_val,
-                transition=0.25,
+                transition=0.25 if immediate else 0.12,
                 turn_off=turn_off,
                 color_temp_kelvin=kelvin_val if not turn_off else None,
-                immediate=True,
+                immediate=immediate,
             )
         return True
 
     async def manual_all_lights_power(self, on: bool) -> None:
-        for lt in self.app_cfg.lights:
-            await self.manual_control_light(lt.id, on=bool(on))
+        tasks = [self.manual_control_light(lt.id, on=bool(on)) for lt in self.app_cfg.lights]
+        if tasks:
+            await asyncio.gather(*tasks)
 
     async def manual_apply_mood(self, mood: str) -> None:
         neon_palette = [
@@ -1256,16 +1382,19 @@ class AmbientController:
             (95, 75, 255),
             (0, 230, 180),
         ]
+        tasks: list[Awaitable[bool]] = []
         for idx, lt in enumerate(self.app_cfg.lights):
             if mood == "warm_relax":
-                await self.manual_control_light(lt.id, on=True, kelvin=2700, brightness=145)
+                tasks.append(self.manual_control_light(lt.id, on=True, kelvin=2700, brightness=145))
             elif mood == "work_neutral":
-                await self.manual_control_light(lt.id, on=True, kelvin=4200, brightness=205)
+                tasks.append(self.manual_control_light(lt.id, on=True, kelvin=4200, brightness=205))
             elif mood == "studio_d65":
-                await self.manual_control_light(lt.id, on=True, kelvin=6500, brightness=235)
+                tasks.append(self.manual_control_light(lt.id, on=True, kelvin=6500, brightness=235))
             elif mood == "neon_chill":
                 col = neon_palette[idx % len(neon_palette)]
-                await self.manual_control_light(lt.id, on=True, rgb=col, brightness=190)
+                tasks.append(self.manual_control_light(lt.id, on=True, rgb=col, brightness=190))
+        if tasks:
+            await asyncio.gather(*tasks)
 
     def _make_unique_light_id(self, entity_id: str) -> str:
         raw = entity_id.split(".", 1)[-1]
@@ -1404,6 +1533,7 @@ class AmbientController:
         self.app_cfg.lights = [lt for lt in self.app_cfg.lights if lt.id != light_id]
         self.light_states.pop(light_id, None)
         self._manual_overrides.pop(light_id, None)
+        self._manual_optimistic_until.pop(light_id, None)
         self._last_bias_sent.pop(light_id, None)
         self._last_accent_sent.pop(light_id, None)
         self._last_alert_sent.pop(light_id, None)
@@ -1721,10 +1851,55 @@ class AmbientController:
         all_lights_snap: list[dict[str, Any]] = []
         rooms_snap: list[dict[str, Any]] = []
         mon_ids = {lt.id for lt in (left_l, right_l) if lt is not None}
+        snap_by_id: dict[str, dict[str, Any]] = {}
+        online_count = 0
+        offline_count = 0
+        on_count = 0
 
         for lt in self.app_cfg.lights:
             st = self.light_states.get(lt.id, ZoneState())
             tel = self._fixture_telemetry(lt, ha_tel, udp_tel)
+            avail = (
+                self.ha.is_entity_available(lt.entity_id) if lt.transport == "ha" else True
+            )
+            overridden = self._is_overridden(lt.id, now_mono)
+            ha_st = self.ha.get_entity_state(lt.entity_id) if lt.transport == "ha" else None
+
+            if ha_st is not None:
+                avail = bool(ha_st.get("available", avail))
+                ha_is_on = bool(ha_st.get("is_on", False))
+                optimistic_manual = now_mono < self._manual_optimistic_until.get(lt.id, 0.0)
+                # Use real-time HA color/brightness whenever the fixture isn't actively
+                # being streamed by sync (or when offline/overridden/off), except during
+                # the brief optimistic window right after a manual command in #lights.
+                actively_driven = (
+                    self.enabled and bool(lt.enabled) and not overridden and avail
+                )
+                if not avail:
+                    disp_rgb = [0, 0, 0]
+                    disp_bri = 0
+                    is_lit_now = False
+                elif actively_driven or optimistic_manual:
+                    disp_rgb = list(st.rgb)
+                    disp_bri = int(st.brightness)
+                    is_lit_now = disp_bri > 0
+                else:
+                    disp_rgb = list(ha_st.get("rgb", [0, 0, 0]))
+                    disp_bri = int(ha_st.get("brightness", 0))
+                    is_lit_now = ha_is_on
+            else:
+                disp_rgb = list(st.rgb)
+                disp_bri = int(st.brightness)
+                ha_is_on = disp_bri > 0
+                is_lit_now = avail and disp_bri > 0
+
+            if avail:
+                online_count += 1
+            else:
+                offline_count += 1
+            if is_lit_now:
+                on_count += 1
+
             item: dict[str, Any] = {
                 "id": lt.id,
                 "name": lt.name,
@@ -1733,10 +1908,10 @@ class AmbientController:
                 "role": lt.role,
                 "role_label": lt.role_label,
                 "enabled": bool(lt.enabled),
-                "available": (
-                    self.ha.is_entity_available(lt.entity_id) if lt.transport == "ha" else True
-                ),
-                "overridden": self._is_overridden(lt.id, now_mono),
+                "available": avail,
+                "is_on": is_lit_now,
+                "ha_state": ha_st,
+                "overridden": overridden,
                 "x_cm": float(lt.x_cm),
                 "y_cm": float(lt.y_cm),
                 "height_z": float(lt.height_z),
@@ -1748,11 +1923,12 @@ class AmbientController:
                 "gain_g": lt.gain_g,
                 "gain_b": lt.gain_b,
                 "hs_no_brightness": bool(lt.hs_no_brightness),
-                "rgb": list(st.rgb),
-                "brightness": st.brightness,
+                "rgb": disp_rgb,
+                "brightness": disp_bri,
                 "telemetry": tel,
             }
             all_lights_snap.append(item)
+            snap_by_id[lt.id] = item
             if lt.id not in mon_ids:
                 rooms_snap.append(item)
 
@@ -1760,6 +1936,8 @@ class AmbientController:
             lid for lid in list(self._manual_overrides) if self._is_overridden(lid, now_mono)
         ]
 
+        left_item = snap_by_id.get(left_l.id) if left_l else None
+        right_item = snap_by_id.get(right_l.id) if right_l else None
         left_tel = (
             self._fixture_telemetry(left_l, ha_tel, udp_tel)
             if left_l
@@ -1784,46 +1962,54 @@ class AmbientController:
             "test_mode": self.test_mode,
             "ha_connected": self.ha.connected,
             "actual_fps": self.actual_fps,
+            "capture_status": self.capture.status(),
             "bias_active_kelvin": self.bias_active_kelvin,
             "crop_pct": dict(self.color_engine.crop_pct),
             "room_layout": self.app_cfg.room_layout.model_dump(mode="python"),
+            "lights_summary": {
+                "total": len(all_lights_snap),
+                "online": online_count,
+                "offline": offline_count,
+                "on": on_count,
+                "off": max(0, online_count - on_count),
+            },
             "lights": all_lights_snap,
             "left": {
                 "id": left_l.id if left_l else "monitor_left",
                 "entity_id": left_l.entity_id if left_l else "light.pokoj_ambientl",
                 "enabled": bool(left_l.enabled) if left_l else False,
-                "available": (
-                    self.ha.is_entity_available(left_l.entity_id)
-                    if (left_l and left_l.transport == "ha")
-                    else True
-                ),
+                "available": bool(left_item["available"]) if left_item else True,
+                "is_on": bool(left_item["is_on"]) if left_item else False,
+                "ha_state": left_item["ha_state"] if left_item else None,
                 "overridden": self._is_overridden(left_l.id, now_mono) if left_l else False,
                 "brightness_scale": float(left_l.brightness_scale) if left_l else 1.0,
                 "gain_r": left_l.gain_r if left_l else None,
                 "gain_g": left_l.gain_g if left_l else None,
                 "gain_b": left_l.gain_b if left_l else None,
                 "hs_no_brightness": bool(left_l.hs_no_brightness) if left_l else False,
-                "rgb": list(self.left_state.rgb),
-                "brightness": self.left_state.brightness,
+                "rgb": list(left_item["rgb"]) if left_item else list(self.left_state.rgb),
+                "brightness": (
+                    int(left_item["brightness"]) if left_item else self.left_state.brightness
+                ),
                 "telemetry": left_tel,
             },
             "right": {
                 "id": right_l.id if right_l else "monitor_right",
                 "entity_id": right_l.entity_id if right_l else "light.pokoj_ambientr",
                 "enabled": bool(right_l.enabled) if right_l else False,
-                "available": (
-                    self.ha.is_entity_available(right_l.entity_id)
-                    if (right_l and right_l.transport == "ha")
-                    else True
-                ),
+                "available": bool(right_item["available"]) if right_item else True,
+                "is_on": bool(right_item["is_on"]) if right_item else False,
+                "ha_state": right_item["ha_state"] if right_item else None,
                 "overridden": self._is_overridden(right_l.id, now_mono) if right_l else False,
                 "brightness_scale": float(right_l.brightness_scale) if right_l else 1.0,
                 "gain_r": right_l.gain_r if right_l else None,
                 "gain_g": right_l.gain_g if right_l else None,
                 "gain_b": right_l.gain_b if right_l else None,
                 "hs_no_brightness": bool(right_l.hs_no_brightness) if right_l else False,
-                "rgb": list(self.right_state.rgb),
-                "brightness": self.right_state.brightness,
+                "rgb": list(right_item["rgb"]) if right_item else list(self.right_state.rgb),
+                "brightness": (
+                    int(right_item["brightness"]) if right_item else self.right_state.brightness
+                ),
                 "telemetry": right_tel,
             },
             "room_lights": rooms_snap,
@@ -1980,8 +2166,6 @@ class AmbientController:
 
         for light in self.app_cfg.lights:
             if not light.enabled or self._is_overridden(light.id, now_mono):
-                if not light.enabled:
-                    self.light_states[light.id] = ZoneState()
                 continue
             state, kelvin = self._compute_bias_for_light(light)
             self.bias_active_kelvin = kelvin
@@ -2017,8 +2201,6 @@ class AmbientController:
         to_send: list[tuple[LightFixtureConfig, ZoneState]] = []
         for light in self.app_cfg.lights:
             if not light.enabled or light.id not in processed:
-                if not light.enabled:
-                    self.light_states[light.id] = ZoneState()
                 continue
             if self._is_overridden(light.id, now_mono):
                 continue
@@ -2110,10 +2292,15 @@ class AmbientController:
                             on_off_only=out.on_off_only,
                         )
 
-    async def _run_accent_step(self) -> None:
+    async def _run_accent_step(self) -> bool:
         frame = await self.capture.grab_frame()
-        if frame is None or not self.enabled or self.mode != "accent" or self.test_mode:
-            return
+        if frame is None:
+            if self.capture.last_error:
+                self.last_error = self.capture.last_error
+            return False
+        if not self.enabled or self.mode != "accent" or self.test_mode:
+            return False
+        self.last_error = None
 
         c = self.app_cfg.color
         res = self.accent_engine.process_frame(
@@ -2137,8 +2324,6 @@ class AmbientController:
         to_send: list[tuple[LightFixtureConfig, ZoneState]] = []
         for light in self.app_cfg.lights:
             if not light.enabled or self._is_overridden(light.id, now_mono):
-                if not light.enabled:
-                    self.light_states[light.id] = ZoneState()
                 continue
 
             src = pri_raw if light.id in monitor_ids else sec_raw
@@ -2175,7 +2360,7 @@ class AmbientController:
         if to_send:
             async with self._light_io_lock:
                 if not self.enabled or self.mode != "accent" or self.test_mode:
-                    return
+                    return False
                 await self._ensure_snapshot()
                 base_trans = float(self.app_cfg.home_assistant.transition)
                 for light, st in to_send:
@@ -2190,11 +2375,16 @@ class AmbientController:
                         turn_off=(st.brightness <= 0),
                     )
                     self._last_accent_sent[light.id] = (st.rgb, st.brightness)
+        return True
 
-    async def _run_ambient_step(self) -> None:
+    async def _run_ambient_step(self) -> bool:
         frame = await self.capture.grab_frame()
-        if frame is None or not self.enabled or self.mode != "ambient" or self.test_mode:
-            return
+        if frame is None:
+            if self.capture.last_error:
+                self.last_error = self.capture.last_error
+            return False
+        if not self.enabled or self.mode != "ambient" or self.test_mode:
+            return False
 
         self.last_error = None
         now_mono = time.monotonic()
@@ -2209,8 +2399,6 @@ class AmbientController:
         to_send: list[tuple[LightFixtureConfig, ZoneState]] = []
         for light in self.app_cfg.lights:
             if not light.enabled or light.id not in processed:
-                if not light.enabled:
-                    self.light_states[light.id] = ZoneState()
                 continue
             if self._is_overridden(light.id, now_mono):
                 continue
@@ -2231,7 +2419,7 @@ class AmbientController:
         if to_send:
             async with self._light_io_lock:
                 if not self.enabled or self.mode != "ambient" or self.test_mode:
-                    return
+                    return False
                 await self._ensure_snapshot()
                 base_trans = float(self.app_cfg.home_assistant.transition)
                 turn_off_black = bool(self.app_cfg.color.turn_off_on_black)
@@ -2249,6 +2437,7 @@ class AmbientController:
                         turn_off=(st.brightness <= 0) or (turn_off_black and st.is_black),
                         strip_rgb=st.strip_rgb,
                     )
+        return True
 
     async def _capture_loop(self) -> None:
         while not self._stop_event.is_set():
@@ -2338,11 +2527,12 @@ class AmbientController:
                 continue
 
             t0 = time.perf_counter()
+            captured_frame = False
             try:
                 if self.mode == "accent":
-                    await self._run_accent_step()
+                    captured_frame = await self._run_accent_step()
                 else:
-                    await self._run_ambient_step()
+                    captured_frame = await self._run_ambient_step()
             except Exception as exc:
                 self.last_error = str(exc)
                 await asyncio.sleep(0.5)
@@ -2351,7 +2541,7 @@ class AmbientController:
             elapsed = time.perf_counter() - t0
             sleep_time = max(0.0, (1.0 / target_fps) - elapsed)
             total = elapsed + sleep_time
-            self.actual_fps = 1.0 / total if total > 0 else 0.0
+            self.actual_fps = (1.0 / total if total > 0 else 0.0) if captured_frame else 0.0
             if sleep_time > 0:
                 await asyncio.sleep(sleep_time)
 

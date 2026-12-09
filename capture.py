@@ -26,16 +26,18 @@ _STREAM_OUTPUT_AUDIO = 1  # SCStreamOutputTypeAudio
 class _SCStreamDelegate(Foundation.NSObject):  # type: ignore[misc]
     """Receives GPU-paced video frames and system audio PCM from SCStream."""
 
-    def initWithVideoCallback_audioCallback_(
+    def initWithVideoCallback_audioCallback_stopCallback_(
         self,
         video_cb: Any,
         audio_cb: Any,
+        stop_cb: Any,
     ) -> Any:
         self = objc.super(_SCStreamDelegate, self).init()
         if self is None:
             return None
         self._video_cb = video_cb
         self._audio_cb = audio_cb
+        self._stop_cb = stop_cb
         return self
 
     def stream_didOutputSampleBuffer_ofType_(
@@ -54,6 +56,8 @@ class _SCStreamDelegate(Foundation.NSObject):  # type: ignore[misc]
 
     def stream_didStopWithError_(self, _stream: Any, error: Any) -> None:
         logger.warning("SCStream stopped with error: %s", error)
+        if self._stop_cb is not None:
+            self._stop_cb(error)
 
 
 class MacScreenCapture:
@@ -95,12 +99,34 @@ class MacScreenCapture:
         self._latest_frame: np.ndarray | None = None
         self._last_frame_ts: float = 0.0
         self._consecutive_failures: int = 0
+        self._frames_captured: int = 0
+        self.last_error: str | None = None
 
         self._color_space: Any = (
             Quartz.CGColorSpaceCreateWithName(Quartz.kCGColorSpaceSRGB)
             or Quartz.CGColorSpaceCreateDeviceRGB()
         )
         self._rgba_buf = bytearray(self.width * self.height * 4)
+
+    def status(self) -> dict[str, Any]:
+        if self._stream_active:
+            backend = "sc_stream"
+        elif self._filter is not None and self._config is not None:
+            backend = "screenshot"
+        else:
+            backend = "idle"
+        return {
+            "active": backend != "idle",
+            "backend": backend,
+            "frames": self._frames_captured,
+            "error": self.last_error,
+        }
+
+    def _on_stream_stopped_error(self, error: Any) -> None:
+        self._stream_active = False
+        self.last_error = str(error) if error is not None else "SCStream stopped"
+        if self._loop is not None and self._frame_event is not None:
+            self._loop.call_soon_threadsafe(self._frame_event.set)
 
     def _active_display_id(self) -> int | None:
         with objc.autorelease_pool():
@@ -189,6 +215,8 @@ class MacScreenCapture:
             with self._frame_lock:
                 self._latest_frame = rgb
                 self._last_frame_ts = time.monotonic()
+                self._frames_captured += 1
+            self.last_error = None
             if self._loop is not None and self._frame_event is not None:
                 self._loop.call_soon_threadsafe(self._frame_event.set)
         except Exception as exc:
@@ -241,8 +269,15 @@ class MacScreenCapture:
         self._consecutive_failures = 0
 
         if self.prefer_stream:
-            started = await self._start_sc_stream(loop)
+            started = await self._start_sc_stream(loop, include_audio=bool(self.capture_audio))
+            if not started and self.capture_audio and self._config is not None:
+                logger.warning("Retrying SCStream without system audio capture.")
+                with objc.autorelease_pool():
+                    if hasattr(self._config, "setCapturesAudio_"):
+                        self._config.setCapturesAudio_(False)
+                started = await self._start_sc_stream(loop, include_audio=False)
             if started:
+                self.last_error = None
                 logger.info(
                     "SCStream active on display %s (%dx%d @ %.1f FPS, audio=%s)",
                     self._display_id,
@@ -254,12 +289,17 @@ class MacScreenCapture:
                 return
             logger.warning("Falling back to SCScreenshotManager capture mode.")
 
-    async def _start_sc_stream(self, loop: asyncio.AbstractEventLoop) -> bool:
+    async def _start_sc_stream(
+        self, loop: asyncio.AbstractEventLoop, include_audio: bool = False
+    ) -> bool:
         try:
             with objc.autorelease_pool():
-                delegate = _SCStreamDelegate.alloc().initWithVideoCallback_audioCallback_(
-                    self._handle_pixel_buffer,
-                    self._handle_audio_buffer,
+                delegate = (
+                    _SCStreamDelegate.alloc().initWithVideoCallback_audioCallback_stopCallback_(
+                        self._handle_pixel_buffer,
+                        self._handle_audio_buffer,
+                        self._on_stream_stopped_error,
+                    )
                 )
                 stream = ScreenCaptureKit.SCStream.alloc().initWithFilter_configuration_delegate_(
                     self._filter, self._config, delegate
@@ -268,15 +308,19 @@ class MacScreenCapture:
                     delegate, _STREAM_OUTPUT_SCREEN, None, None
                 )
                 if not ok:
+                    self.last_error = f"addStreamOutput(screen) failed: {err}"
                     logger.warning("addStreamOutput(screen) failed: %s", err)
                     return False
 
-                audio_ok, audio_err = stream.addStreamOutput_type_sampleHandlerQueue_error_(
-                    delegate, _STREAM_OUTPUT_AUDIO, None, None
-                )
-                self._audio_output_attached = bool(audio_ok)
-                if not audio_ok:
-                    logger.debug("Audio output not attached: %s", audio_err)
+                if include_audio:
+                    audio_ok, audio_err = stream.addStreamOutput_type_sampleHandlerQueue_error_(
+                        delegate, _STREAM_OUTPUT_AUDIO, None, None
+                    )
+                    self._audio_output_attached = bool(audio_ok)
+                    if not audio_ok:
+                        logger.debug("Audio output not attached: %s", audio_err)
+                else:
+                    self._audio_output_attached = False
 
             start_fut: asyncio.Future[bool] = loop.create_future()
 
@@ -300,6 +344,7 @@ class MacScreenCapture:
             self._stream_active = True
             return True
         except Exception as exc:
+            self.last_error = str(exc)
             logger.warning("SCStream initialization failed: %s", exc)
             self._stream = None
             self._delegate = None
@@ -388,6 +433,7 @@ class MacScreenCapture:
         if (
             self._filter is None
             or self._config is None
+            or (self.prefer_stream and not self._stream_active and self._consecutive_failures >= 3)
             or (self._display_id is not None and current_display not in (None, self._display_id))
         ):
             logger.info("Initializing or reconfiguring display capture.")
@@ -434,13 +480,17 @@ class MacScreenCapture:
             if fut.done():
                 return
             if error is not None or cg_image is None:
-                logger.debug("Screenshot capture error: %s", error)
+                self.last_error = str(error) if error is not None else "Empty screenshot frame"
+                logger.warning("Screenshot capture error: %s", self.last_error)
                 loop.call_soon_threadsafe(fut.set_result, None)
                 return
             try:
                 rgb = self._cgimage_to_rgb(cg_image)
+                self._frames_captured += 1
+                self.last_error = None
                 loop.call_soon_threadsafe(fut.set_result, rgb)
             except Exception as exc:
+                self.last_error = str(exc)
                 logger.warning("CGImage conversion failed: %s", exc)
                 loop.call_soon_threadsafe(fut.set_result, None)
 
@@ -454,6 +504,7 @@ class MacScreenCapture:
                 frame = await fut
         except TimeoutError:
             self._consecutive_failures += 1
+            self.last_error = "Screenshot capture timed out"
             logger.warning("Screenshot capture timed out (%d)", self._consecutive_failures)
             if self._consecutive_failures >= 3:
                 await self.initialize()
@@ -461,6 +512,10 @@ class MacScreenCapture:
 
         if frame is not None:
             self._consecutive_failures = 0
+        else:
+            self._consecutive_failures += 1
+            if self._consecutive_failures >= 3:
+                await self.initialize()
         return frame
 
     def _cgimage_to_rgb(self, cg_image: Any) -> np.ndarray:

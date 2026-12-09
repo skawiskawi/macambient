@@ -1356,6 +1356,51 @@
     pointer-events: none;
     user-select: none;
   }
+  .music-nofx-toggle {
+    position: absolute;
+    left: 16px;
+    bottom: 16px;
+    z-index: 5;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(14, 21, 44, 0.56);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    color: var(--text-soft);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 20px -8px rgba(0, 0, 0, 0.55);
+    transition: background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 200ms ease, transform 140ms ease;
+  }
+  .music-nofx-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.30);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .music-nofx-toggle:active { transform: scale(0.95); }
+  .music-nofx-toggle svg { width: 17px; height: 17px; }
+  .music-nofx-toggle .nofx-ic-off { display: none; }
+  .music-nofx-toggle.is-active {
+    background: linear-gradient(135deg, rgba(24, 212, 255, 0.24), rgba(209, 75, 255, 0.26));
+    border-color: rgba(24, 212, 255, 0.58);
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 18px rgba(24, 212, 255, 0.34);
+  }
+  .music-nofx-toggle.is-active .nofx-ic-on { display: none; }
+  .music-nofx-toggle.is-active .nofx-ic-off { display: block; }
+  .music-player-card .music-edge-viz,
+  .music-player-card .music-player-glow {
+    transition: opacity 280ms ease;
+  }
+  .music-player-card.is-no-effects .music-edge-viz,
+  .music-player-card.is-no-effects .music-player-glow {
+    opacity: 0 !important;
+  }
 
   /* COMPACT MUSIC SHOW LIGHTS SELECTOR (BELOW PLAYER, ABOVE ADVANCED) */
   .music-lights-picker-card {
@@ -1420,8 +1465,13 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(24, 212, 255, 0.45);
   }
   .music-light-chip.is-offline {
-    opacity: 0.48;
+    opacity: 0.56;
     border-style: dashed;
+  }
+  .music-light-chip.is-active.is-offline {
+    opacity: 0.82;
+    border-style: dashed;
+    border-color: rgba(24, 212, 255, 0.45);
   }
   .music-light-chip-dot {
     width: 8px;
@@ -2586,7 +2636,7 @@
             <h3 class="deck-title">Ambient Parameters</h3>
           </div>
           <div class="btn-cluster">
-            <button id="activateAmbientBtn" class="btn btn-sm btn-cta" onclick="setMode('ambient')">Activate Ambient Mode</button>
+            <button id="activateAmbientBtn" class="btn btn-sm btn-cta" onclick="activateMode('ambient')">Activate Ambient Mode</button>
             <button class="btn btn-sm" onclick="applyPreset('natural')">Natural</button>
             <button class="btn btn-sm" onclick="applyPreset('film')">Film</button>
             <button class="btn btn-sm" onclick="applyPreset('cinema_accent')">Cinema Accent</button>
@@ -2666,7 +2716,7 @@
           </div>
           <div class="btn-cluster">
             <span id="biasActiveK" class="pill cyan num">6500K</span>
-            <button id="activateBiasBtn" class="btn btn-sm btn-cta" onclick="setMode('bias')">Activate Bias Mode</button>
+            <button id="activateBiasBtn" class="btn btn-sm btn-cta" onclick="activateMode('bias')">Activate Bias Mode</button>
           </div>
         </div>
 
@@ -2706,7 +2756,7 @@
          PAGE 3: MUSIC SYNC (CENTERED COVER + 3-SIDE VISUALIZER + ADVANCED)
          ========================================== -->
     <section id="page-music" class="page-view" aria-label="Music Sync Settings">
-      <div class="glass-card music-player-card">
+      <div id="musicPlayerCard" class="glass-card music-player-card">
         <div id="musicPlayerGlow" class="music-player-glow"></div>
         <canvas id="musicEdgeViz" class="music-edge-viz" aria-hidden="true"></canvas>
 
@@ -2723,7 +2773,7 @@
             <button id="useCoverPaletteBtn" class="btn btn-sm" onclick="useCoverArtPalette()">Cover Palette</button>
             <button class="btn btn-sm" onclick="refreshCoverArt()" title="Refresh artwork and track">↻</button>
             <button id="musicFullscreenBtn" class="btn btn-sm" onclick="toggleMusicFullscreen()" title="Fullscreen (Esc to exit)">⛶</button>
-            <button id="activateMusicBtn" class="btn btn-sm btn-cta" onclick="setMode('music')">Activate Music Mode</button>
+            <button id="activateMusicBtn" class="btn btn-sm btn-cta" onclick="activateMode('music')">Activate Music Mode</button>
           </div>
         </div>
 
@@ -2768,6 +2818,26 @@
             <div id="musicLiveOrbs" class="music-live-orbs"></div>
           </div>
         </div>
+
+        <button
+          id="musicNoEffectsBtn"
+          type="button"
+          class="music-nofx-toggle hidden"
+          onclick="toggleMusicNoEffects()"
+          aria-pressed="false"
+          aria-label="Toggle No Effects mode"
+          title="Clean Mode — turn off all effects"
+        >
+          <svg class="nofx-ic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/>
+            <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>
+          </svg>
+          <svg class="nofx-ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.6 3.9L17.5 8.5l-2.8 1.2"/>
+            <path d="M13.3 13.3 12 16l-1.9-4.6L5.5 9.5l3.1-1.3"/>
+            <line x1="3" y1="3" x2="21" y2="21"/>
+          </svg>
+        </button>
       </div>
 
       <div id="musicLightsPickerCard" class="glass-card music-lights-picker-card">
@@ -3023,7 +3093,7 @@
             <button id="unfreezeAccentBtn" class="btn btn-sm hidden"
               onclick="freezeAccent(null)">Unfreeze ✕</button>
             <button id="activateAccentBtn" class="btn btn-sm btn-cta"
-              onclick="setMode('accent')">Activate Accent Mode</button>
+              onclick="activateMode('accent')">Activate Accent Mode</button>
           </div>
         </div>
         <div id="accentRadarGrid" class="radar-grid"></div>
@@ -3158,7 +3228,7 @@
           <div>
             <h3 class="deck-title">Lighting Scenes</h3>
           </div>
-          <button id="activateScenesBtn" class="btn btn-sm btn-cta" onclick="setMode('scenes')">Activate Scenes Mode</button>
+          <button id="activateScenesBtn" class="btn btn-sm btn-cta" onclick="activateMode('scenes')">Activate Scenes Mode</button>
         </div>
         <div id="sceneCardsGrid" class="scene-grid"></div>
         <div class="grid-3">
@@ -3867,7 +3937,7 @@ const demoState = {
     live_blackout: false, live_hold_strobe: false
   },
   music_settings: {
-    scene: "club_strobe", capture_system_audio: true, strobe_enabled: true,
+    scene: "club_strobe", capture_system_audio: true, no_effects: false, strobe_enabled: true,
     palette: "neon_club", color_change_beats: 8, sensitivity: 1.7, strobe_threshold: 0.62,
     lights: {
       monitor_left: { role: "stereo_l", lock_brightness: false, min_brightness: 45, max_brightness: 230, release: 0.12, max_hz: 6.0 },
@@ -4548,14 +4618,27 @@ function buildQuickLamps(s) {
   }
 }
 
-function updateQuickLamp(key, enabled, globalEnabled, rgb, bri) {
+function updateQuickLamp(key, info, globalEnabled) {
+  const isOffline = info?.available === false;
+  const enabled = Boolean(info?.enabled);
+  const rgb = info?.rgb || [0, 0, 0];
+  const bri = Number(info?.brightness) || 0;
+  const isOn = !isOffline && (Boolean(info?.is_on) || bri > 0);
   const chip = document.getElementById(`qchip_${key}`);
-  if (chip) chip.className = "quick-lamp-chip" + (enabled ? "" : " is-off");
-  paintOrb(`qorb_${key}`, enabled, globalEnabled, rgb, bri);
+  if (chip) chip.className = "quick-lamp-chip" + (enabled && !isOffline ? "" : " is-off");
+  paintOrb(`qorb_${key}`, isOn, true, rgb, bri, !isOffline);
   const st = document.getElementById(`qst_${key}`);
   if (st) {
-    st.textContent = enabled ? `${Math.round((bri / 255) * 100)}%` : "OFF";
-    st.className = "pill " + (enabled ? "ok" : "warn");
+    if (isOffline) {
+      st.textContent = "OFFLINE";
+      st.className = "pill err";
+    } else if (isOn) {
+      st.textContent = `${Math.round((bri / 255) * 100)}%`;
+      st.className = "pill ok";
+    } else {
+      st.textContent = "OFF";
+      st.className = "pill warn";
+    }
   }
 }
 
@@ -4686,10 +4769,16 @@ function buildMusicLightsUI(lightsMap) {
   }
 }
 
-function paintOrb(id, enabled, globalEnabled, rgb, bri) {
+function paintOrb(id, isLitOrEnabled, globalEnabled, rgb, bri, available = true) {
   const el = document.getElementById(id);
   if (!el) return;
-  if (globalEnabled && enabled && bri > 0) {
+  if (!available) {
+    el.style.background = "#3a1e2e";
+    el.style.boxShadow = "none";
+    return;
+  }
+  const hasRealColor = bri > 0;
+  if ((globalEnabled && isLitOrEnabled && hasRealColor) || (!globalEnabled && hasRealColor)) {
     el.style.background = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
     el.style.boxShadow = `0 0 14px rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.85)`;
   } else {
@@ -4699,17 +4788,21 @@ function paintOrb(id, enabled, globalEnabled, rgb, bri) {
 }
 
 function renderMonitorRow(side, info, globalEnabled) {
+  const isOffline = info.available === false;
+  const isOn = !isOffline && (Boolean(info.is_on) || Number(info.brightness) > 0);
   const row = document.getElementById(`row_monitor_${side}`);
-  if (row) row.className = "lamp-row" + (info.enabled ? "" : " is-disabled");
-  paintOrb(`sw_monitor_${side}`, info.enabled, globalEnabled, info.rgb, info.brightness);
+  if (row) row.className = "lamp-row" + (info.enabled && !isOffline ? "" : " is-disabled");
+  paintOrb(`sw_monitor_${side}`, isOn, true, info.rgb, info.brightness, !isOffline);
 
   const sub = document.getElementById(`sub_monitor_${side}`);
   if (sub) {
-    sub.textContent = info.available === false
-      ? `${info.entity_id} · unavailable in HA (paused)`
-      : info.enabled
-        ? `${info.entity_id} · RGB(${info.rgb.join(",")}) · ${info.brightness}`
-        : `${info.entity_id} · disabled`;
+    if (isOffline) {
+      sub.textContent = `${info.entity_id} · unavailable in HA`;
+    } else if (isOn) {
+      sub.textContent = `${info.entity_id} · RGB(${info.rgb.join(",")}) · ${info.brightness}${info.enabled ? "" : " (sync off)"}`;
+    } else {
+      sub.textContent = `${info.entity_id} · ${info.enabled ? "off in HA" : "disabled · off"}`;
+    }
   }
 
   const enEl = document.getElementById(`en_monitor_${side}`);
@@ -4922,9 +5015,24 @@ function renderMusicState(s) {
     musicSynced = false;
   }
 
+  const noFx = Boolean(ms.no_effects);
+  const playerCard = document.getElementById("musicPlayerCard");
+  if (playerCard) playerCard.classList.toggle("is-no-effects", noFx);
+  const noFxBtn = document.getElementById("musicNoEffectsBtn");
+  if (noFxBtn) {
+    noFxBtn.classList.toggle("hidden", !isMusicMode);
+    noFxBtn.classList.toggle("is-active", noFx);
+    noFxBtn.setAttribute("aria-pressed", String(noFx));
+    noFxBtn.title = noFx
+      ? "No Effects Mode: ON — click to restore all effects"
+      : "No Effects Mode: OFF — click to turn off all effects";
+  }
+
   const secNames = { silence: "SILENCE", calm: "VERSE", buildup: "BUILDUP", pre_drop: "PRE-DROP", drop: "DROP" };
-  const secText = s.mode === "music" ? (t.strobe_firing ? "STROBE!" : (secNames[t.section] || t.section)) : "SYNC";
-  const secClass = "pill " + (t.strobe_firing ? "err" : t.section === "drop" ? "ok" : (t.section === "buildup" || t.section === "pre_drop") ? "warn" : "ok");
+  const secText = s.mode === "music"
+    ? (noFx ? "NO FX" : (t.strobe_firing ? "STROBE!" : (secNames[t.section] || t.section)))
+    : "SYNC";
+  const secClass = "pill " + (noFx ? "cyan" : t.strobe_firing ? "err" : t.section === "drop" ? "ok" : (t.section === "buildup" || t.section === "pre_drop") ? "warn" : "ok");
   for (const id of ["mSectionBadge", "mSectionBadge2"]) {
     const el = document.getElementById(id);
     if (el) { el.textContent = secText; el.className = secClass; }
@@ -5016,15 +5124,51 @@ function renderState(s) {
   else { fpsEl.textContent = `${s.actual_fps.toFixed(1)} FPS`; engBadge.textContent = "OKLAB"; }
 
   const rooms = s.room_lights || [];
-  const allLights = [s.left, s.right, ...rooms];
-  const activeCount = allLights.filter(x => x.enabled).length;
-  document.getElementById("kpiLamps").textContent = `${activeCount} / ${allLights.length}`;
+  const allLights = Array.isArray(s.lights) && s.lights.length ? s.lights : [s.left, s.right, ...rooms];
+  const lSum = s.lights_summary || {
+    total: allLights.length,
+    online: allLights.filter(x => x.available !== false).length,
+    offline: allLights.filter(x => x.available === false).length,
+    on: allLights.filter(x => x.available !== false && (Boolean(x.is_on) || Number(x.brightness) > 0)).length,
+  };
+  const activeCount = allLights.filter(x => x.enabled && x.available !== false).length;
+  document.getElementById("kpiLamps").textContent = `${lSum.on} / ${lSum.total} ON`;
   document.getElementById("navZonesCount").textContent = `${activeCount}/${allLights.length}`;
   const lBadge = document.getElementById("kpiLampsBadge");
-  lBadge.textContent = s.enabled ? "ACTIVE" : "PAUSED";
-  lBadge.className = "pill " + (s.enabled ? "ok" : "warn");
+  if (lSum.total > 0 && lSum.online === 0) {
+    lBadge.textContent = "OFFLINE";
+    lBadge.className = "pill err";
+  } else {
+    lBadge.textContent = s.enabled ? "ACTIVE" : `${lSum.online}/${lSum.total} ONLINE`;
+    lBadge.className = "pill " + (s.enabled ? "ok" : "cyan");
+  }
 
-  const avgBri = Math.round(allLights.reduce((acc, x) => acc + (x.enabled ? x.brightness : 0), 0) / Math.max(1, allLights.length) / 2.55);
+  const navCnt = document.getElementById("navLightsCount");
+  if (navCnt) {
+    navCnt.textContent = `${lSum.on}/${lSum.total}`;
+    navCnt.className = "pill num " + (
+      lSum.total > 0 && lSum.online === 0 ? "err" : (lSum.on > 0 ? "ok" : "cyan")
+    );
+  }
+  const sbStatus = document.getElementById("sidebarStatus");
+  if (sbStatus) {
+    if (!liveBackendConnected) {
+      sbStatus.textContent = "Preview mode";
+    } else if (!s.ha_connected) {
+      sbStatus.textContent = "HA disconnected";
+    } else if (lSum.total > 0 && lSum.online === 0) {
+      sbStatus.textContent = `HA · all ${lSum.total} offline`;
+    } else if (lSum.offline > 0) {
+      sbStatus.textContent = `HA · ${lSum.on} ON · ${lSum.offline} offline`;
+    } else {
+      sbStatus.textContent = `HA · ${lSum.on}/${lSum.total} ON`;
+    }
+  }
+
+  const avgBri = Math.round(
+    allLights.reduce((acc, x) => acc + (x.available !== false ? (Number(x.brightness) || 0) : 0), 0)
+    / Math.max(1, allLights.length) / 2.55
+  );
   document.getElementById("kpiAvgBri").textContent = `${avgBri}%`;
 
   const crop = s.crop_pct || { top: 0, bottom: 0, left: 0, right: 0 };
@@ -5089,13 +5233,19 @@ function renderState(s) {
 
   const [lr, lg, lb] = s.left.rgb;
   const [rr, rg, rb] = s.right.rgb;
-  const lOn = s.enabled && s.left.enabled && s.left.brightness > 0;
-  const rOn = s.enabled && s.right.enabled && s.right.brightness > 0;
+  const lAvail = s.left.available !== false;
+  const rAvail = s.right.available !== false;
+  const lOn = lAvail && (Boolean(s.left.is_on) || s.left.brightness > 0);
+  const rOn = rAvail && (Boolean(s.right.is_on) || s.right.brightness > 0);
 
-  paintOrb("orbEdgeL", s.left.enabled, s.enabled, s.left.rgb, s.left.brightness);
-  paintOrb("orbEdgeR", s.right.enabled, s.enabled, s.right.rgb, s.right.brightness);
-  document.getElementById("lblL").textContent = s.left.enabled ? `RGB(${lr}, ${lg}, ${lb}) · ${s.left.brightness}` : "Disabled";
-  document.getElementById("lblR").textContent = s.right.enabled ? `RGB(${rr}, ${rg}, ${rb}) · ${s.right.brightness}` : "Disabled";
+  paintOrb("orbEdgeL", lOn, true, s.left.rgb, s.left.brightness, lAvail);
+  paintOrb("orbEdgeR", rOn, true, s.right.rgb, s.right.brightness, rAvail);
+  document.getElementById("lblL").textContent = !lAvail
+    ? "Offline in HA"
+    : lOn ? `RGB(${lr}, ${lg}, ${lb}) · ${s.left.brightness}` : (s.left.enabled ? "OFF" : "Disabled");
+  document.getElementById("lblR").textContent = !rAvail
+    ? "Offline in HA"
+    : rOn ? `RGB(${rr}, ${rg}, ${rb}) · ${s.right.brightness}` : (s.right.enabled ? "OFF" : "Disabled");
 
   if (lOn) document.getElementById("orbLeft").style.background = `rgb(${lr},${lg},${lb})`;
   if (rOn) document.getElementById("orbRight").style.background = `rgb(${rr},${rg},${rb})`;
@@ -5160,23 +5310,27 @@ function renderState(s) {
     quickBuiltKey = key;
   }
 
-  updateQuickLamp("mon_left", s.left.enabled, s.enabled, s.left.rgb, s.left.brightness);
-  updateQuickLamp("mon_right", s.right.enabled, s.enabled, s.right.rgb, s.right.brightness);
+  updateQuickLamp("mon_left", s.left, s.enabled);
+  updateQuickLamp("mon_right", s.right, s.enabled);
 
   for (const l of rooms) {
-    updateQuickLamp(`rm_${l.id}`, l.enabled, s.enabled, l.rgb, l.brightness);
+    updateQuickLamp(`rm_${l.id}`, l, s.enabled);
+    const isOffline = l.available === false;
+    const isOn = !isOffline && (Boolean(l.is_on) || Number(l.brightness) > 0);
 
     const row = document.getElementById(`row_room_${l.id}`);
-    if (row) row.className = "lamp-row" + (l.enabled ? "" : " is-disabled");
-    paintOrb(`sw_room_${l.id}`, l.enabled, s.enabled, l.rgb, l.brightness);
+    if (row) row.className = "lamp-row" + (l.enabled && !isOffline ? "" : " is-disabled");
+    paintOrb(`sw_room_${l.id}`, isOn, true, l.rgb, l.brightness, !isOffline);
 
     const sub = document.getElementById(`sub_room_${l.id}`);
     if (sub) {
-      sub.textContent = l.available === false
-        ? `${l.entity_id} · unavailable in HA (paused)`
-        : l.enabled
-          ? `${l.entity_id} · RGB(${l.rgb.join(",")}) · ${l.brightness}`
-          : `${l.entity_id} · disabled`;
+      if (isOffline) {
+        sub.textContent = `${l.entity_id} · unavailable in HA`;
+      } else if (isOn) {
+        sub.textContent = `${l.entity_id} · RGB(${l.rgb.join(",")}) · ${l.brightness}${l.enabled ? "" : " (sync off)"}`;
+      } else {
+        sub.textContent = `${l.entity_id} · ${l.enabled ? "off in HA" : "disabled · off"}`;
+      }
     }
 
     const enEl = document.getElementById(`en_room_${l.id}`);
@@ -5369,6 +5523,8 @@ function activateMode(mode) {
 function startSyncForCurrentPage() {
   if (currentPage === "music") {
     activateMode("music");
+  } else if (currentPage === "bias" || currentPage === "accent" || currentPage === "scenes") {
+    activateMode(currentPage);
   } else {
     const mode = lastState?.mode || "ambient";
     activateMode(mode === "music" && currentPage === "ambient" ? "ambient" : mode);
@@ -5379,11 +5535,16 @@ function updateSyncPausedBanner(s) {
   const banner = document.getElementById("syncPausedBanner");
   const txt = document.getElementById("syncPausedBannerText");
   if (!banner) return;
-  const isSyncPage = currentPage === "music" || currentPage === "ambient";
-  const showBanner = isSyncPage && (!s.enabled || (currentPage === "music" && s.mode !== "music"));
+  const allLights = Array.isArray(s.lights) && s.lights.length ? s.lights : [s.left, s.right, ...(s.room_lights || [])];
+  const anySyncEnabled = allLights.some(l => Boolean(l && l.enabled));
+  const isSyncPage = currentPage === "music" || currentPage === "ambient" || currentPage === "bias" || currentPage === "accent" || currentPage === "scenes";
+  const zeroLightsSynced = Boolean(s.enabled) && allLights.length > 0 && !anySyncEnabled;
+  const showBanner = (isSyncPage && (!s.enabled || (currentPage === "music" && s.mode !== "music"))) || ((isSyncPage || currentPage === "lights") && zeroLightsSynced);
   banner.classList.toggle("hidden", !showBanner);
   if (txt && showBanner) {
-    if (!s.enabled) {
+    if (zeroLightsSynced) {
+      txt.textContent = "All lights have Sync OFF — enable Sync on your lights (or click Start Sync) so colors can update.";
+    } else if (!s.enabled) {
       txt.textContent = currentPage === "music"
         ? "Sync is OFF — Music Sync is in preview only. Start Sync to send live colors to your lights."
         : "Sync is OFF — lights are not receiving live updates.";
@@ -5604,8 +5765,41 @@ const LIGHT_QUICK_SWATCHES = [
   ["#14ca74", "Emerald"]
 ];
 
+const lhubInteractUntil = {};
+const lhubThrottleTimers = {};
+const lhubPendingPayloads = {};
+
+function markLhubInteract(key, ms = 900) {
+  lhubInteractUntil[key] = performance.now() + ms;
+}
+
+function isLhubInteracting(key) {
+  return performance.now() < (lhubInteractUntil[key] || 0);
+}
+
 function manualLightCmd(id, payload) {
-  sendCommand({ action: "light_manual_control", id, ...payload });
+  if (lhubThrottleTimers[id]) {
+    clearTimeout(lhubThrottleTimers[id]);
+    delete lhubThrottleTimers[id];
+  }
+  delete lhubPendingPayloads[id];
+  sendCommand({ action: "light_manual_control", id, immediate: true, ...payload });
+}
+
+function manualLightCmdThrottled(id, payload, delayMs = 95) {
+  lhubPendingPayloads[id] = payload;
+  if (lhubThrottleTimers[id]) return;
+  const first = lhubPendingPayloads[id];
+  delete lhubPendingPayloads[id];
+  sendCommand({ action: "light_manual_control", id, immediate: false, ...first });
+  lhubThrottleTimers[id] = setTimeout(() => {
+    delete lhubThrottleTimers[id];
+    const next = lhubPendingPayloads[id];
+    if (next) {
+      delete lhubPendingPayloads[id];
+      sendCommand({ action: "light_manual_control", id, immediate: false, ...next });
+    }
+  }, delayMs);
 }
 
 function allLightsPower(on) {
@@ -5819,11 +6013,21 @@ function renderLightsHub(s) {
         ...(s.room_lights || [])
       ];
 
-  const navCnt = document.getElementById("navLightsCount");
-  if (navCnt) navCnt.textContent = String(lights.length);
-  const litCnt = lights.filter(l => (l.brightness || 0) > 0 && l.available !== false).length;
+  const onlineCnt = lights.filter(l => l.available !== false).length;
+  const litCnt = lights.filter(l => l.available !== false && (Boolean(l.is_on) || (Number(l.brightness) || 0) > 0)).length;
   const sumEl = document.getElementById("lightsOnlineSummary");
-  if (sumEl) sumEl.textContent = `${litCnt} / ${lights.length} on`;
+  if (sumEl) {
+    if (lights.length > 0 && onlineCnt === 0) {
+      sumEl.textContent = `0 / ${lights.length} online · offline in HA`;
+      sumEl.className = "pill err num";
+    } else if (onlineCnt < lights.length) {
+      sumEl.textContent = `${litCnt} on · ${onlineCnt}/${lights.length} online`;
+      sumEl.className = "pill warn num";
+    } else {
+      sumEl.textContent = `${litCnt} / ${lights.length} on`;
+      sumEl.className = "pill " + (litCnt > 0 ? "ok" : "cyan") + " num";
+    }
+  }
 
   const key = lights.map(l => l.id).join("|");
   if (key !== lightsHubBuiltKey) {
@@ -5886,6 +6090,7 @@ function renderLightsHub(s) {
 
           <div class="btn-cluster" style="justify-content:space-between;">
             <div class="btn-cluster">
+              <button id="lhub_sync_${sid}" type="button" class="btn btn-sm" title="Include or exclude this light from live Sync modes (Ambient / Bias / Music / Scenes)">Sync: OFF</button>
               <button id="lhub_id_${sid}" type="button" class="btn btn-sm">Identify</button>
               <button id="lhub_ov_${sid}" type="button" class="btn btn-sm hidden">Clear Override</button>
             </div>
@@ -5894,10 +6099,17 @@ function renderLightsHub(s) {
         `;
         grid.appendChild(card);
 
-        card.querySelector(`#lhub_pwr_${l.id}`)?.addEventListener("change", (ev) => {
+        document.getElementById(`lhub_pwr_${l.id}`)?.addEventListener("change", (ev) => {
+          markLhubInteract(`pwr:${l.id}`, 900);
           manualLightCmd(l.id, { on: ev.target.checked });
         });
-        card.querySelector(`#lhub_col_${l.id}`)?.addEventListener("input", (ev) => {
+        const colIn = document.getElementById(`lhub_col_${l.id}`);
+        colIn?.addEventListener("input", (ev) => {
+          markLhubInteract(`col:${l.id}`, 1200);
+          manualLightCmdThrottled(l.id, { on: true, rgb: ev.target.value }, 95);
+        });
+        colIn?.addEventListener("change", (ev) => {
+          markLhubInteract(`col:${l.id}`, 900);
           manualLightCmd(l.id, { on: true, rgb: ev.target.value });
         });
         card.querySelectorAll(".light-swatch-btn").forEach((btn) => {
@@ -5905,24 +6117,48 @@ function renderLightsHub(s) {
             const hex = btn.getAttribute("data-hex");
             const cIn = document.getElementById(`lhub_col_${l.id}`);
             if (cIn && hex) cIn.value = hex;
+            markLhubInteract(`col:${l.id}`, 900);
             if (hex) manualLightCmd(l.id, { on: true, rgb: hex });
           });
         });
-        card.querySelector(`#lhub_bri_${l.id}`)?.addEventListener("input", (ev) => {
+        const briIn = document.getElementById(`lhub_bri_${l.id}`);
+        briIn?.addEventListener("input", (ev) => {
           const pct = parseInt(ev.target.value, 10);
           const lbl = document.getElementById(`lhub_vbri_${l.id}`);
           if (lbl) lbl.textContent = `${pct}%`;
+          markLhubInteract(`bri:${l.id}`, 1000);
+          manualLightCmdThrottled(l.id, { on: pct > 0, brightness: Math.round((pct / 100) * 255) }, 95);
+        });
+        briIn?.addEventListener("change", (ev) => {
+          const pct = parseInt(ev.target.value, 10);
+          const lbl = document.getElementById(`lhub_vbri_${l.id}`);
+          if (lbl) lbl.textContent = `${pct}%`;
+          markLhubInteract(`bri:${l.id}`, 900);
           manualLightCmd(l.id, { on: pct > 0, brightness: Math.round((pct / 100) * 255) });
         });
-        card.querySelector(`#lhub_k_${l.id}`)?.addEventListener("input", (ev) => {
+        const kIn = document.getElementById(`lhub_k_${l.id}`);
+        kIn?.addEventListener("input", (ev) => {
           const k = parseInt(ev.target.value, 10);
           const lbl = document.getElementById(`lhub_vk_${l.id}`);
           if (lbl) lbl.textContent = `${k}K`;
+          markLhubInteract(`k:${l.id}`, 1000);
+          manualLightCmdThrottled(l.id, { on: true, kelvin: k }, 95);
+        });
+        kIn?.addEventListener("change", (ev) => {
+          const k = parseInt(ev.target.value, 10);
+          const lbl = document.getElementById(`lhub_vk_${l.id}`);
+          if (lbl) lbl.textContent = `${k}K`;
+          markLhubInteract(`k:${l.id}`, 900);
           manualLightCmd(l.id, { on: true, kelvin: k });
         });
-        card.querySelector(`#lhub_id_${l.id}`)?.addEventListener("click", () => identifyLight(l.id));
-        card.querySelector(`#lhub_ov_${l.id}`)?.addEventListener("click", () => clearOverride(l.id));
-        const delBtn = card.querySelector(`#lhub_del_${l.id}`);
+        document.getElementById(`lhub_sync_${l.id}`)?.addEventListener("click", () => {
+          const curLight = (lastState?.lights || []).find(x => x.id === l.id);
+          const nextEn = !(curLight ? Boolean(curLight.enabled) : false);
+          sendCommand({ action: "toggle_light", id: l.id, enabled: nextEn });
+        });
+        document.getElementById(`lhub_id_${l.id}`)?.addEventListener("click", () => identifyLight(l.id));
+        document.getElementById(`lhub_ov_${l.id}`)?.addEventListener("click", () => clearOverride(l.id));
+        const delBtn = document.getElementById(`lhub_del_${l.id}`);
         delBtn?.addEventListener("click", () => requestDeleteLight(l.id, delBtn));
       }
     }
@@ -5934,7 +6170,8 @@ function renderLightsHub(s) {
     const rgb = l.rgb || [0, 0, 0];
     const bri = Number(l.brightness) || 0;
     const isOffline = l.available === false;
-    const isLit = !isOffline && bri > 0;
+    const isLit = !isOffline && (Boolean(l.is_on) || bri > 0);
+    const haSt = l.ha_state || null;
     const card = document.getElementById(`lhub_card_${l.id}`);
     if (card) {
       card.classList.toggle("is-lit", isLit);
@@ -5975,16 +6212,29 @@ function renderLightsHub(s) {
           : `${l.entity_id || l.id} · off`;
     }
     const pwr = document.getElementById(`lhub_pwr_${l.id}`);
-    if (pwr && document.activeElement !== pwr) pwr.checked = isLit;
+    if (pwr && document.activeElement !== pwr && !isLhubInteracting(`pwr:${l.id}`)) pwr.checked = isLit;
     const briEl = document.getElementById(`lhub_bri_${l.id}`);
     const pct = Math.round((bri / 255) * 100);
-    if (briEl && document.activeElement !== briEl) {
+    if (briEl && document.activeElement !== briEl && !isLhubInteracting(`bri:${l.id}`)) {
       briEl.value = pct;
       const vb = document.getElementById(`lhub_vbri_${l.id}`);
       if (vb) vb.textContent = `${pct}%`;
     }
     const colEl = document.getElementById(`lhub_col_${l.id}`);
-    if (colEl && document.activeElement !== colEl && isLit) colEl.value = rgbToHex(rgb);
+    if (colEl && document.activeElement !== colEl && !isLhubInteracting(`col:${l.id}`) && isLit) colEl.value = rgbToHex(rgb);
+    const kEl = document.getElementById(`lhub_k_${l.id}`);
+    if (kEl && document.activeElement !== kEl && !isLhubInteracting(`k:${l.id}`) && haSt && typeof haSt.color_temp_kelvin === "number") {
+      const clampedK = Math.max(2700, Math.min(6500, Math.round(haSt.color_temp_kelvin / 100) * 100));
+      kEl.value = clampedK;
+      const vk = document.getElementById(`lhub_vk_${l.id}`);
+      if (vk) vk.textContent = `${Math.round(haSt.color_temp_kelvin)}K`;
+    }
+    const syncBtn = document.getElementById(`lhub_sync_${l.id}`);
+    if (syncBtn) {
+      const isEn = Boolean(l.enabled);
+      syncBtn.textContent = isEn ? "Sync: ON" : "Sync: OFF";
+      syncBtn.className = "btn btn-sm" + (isEn ? " btn-active" : "");
+    }
     const ovBtn = document.getElementById(`lhub_ov_${l.id}`);
     if (ovBtn) ovBtn.classList.toggle("hidden", !l.overridden);
   }
@@ -6762,6 +7012,12 @@ function drawMusicEdgeVisualizer(dt) {
   if (!prep) return;
   const { ctx, w, h } = prep;
 
+  if (Boolean(lastState?.music_settings?.no_effects)) {
+    cover.style.transform = "";
+    cover.style.boxShadow = "0 24px 60px -12px rgba(0,0,0,0.72)";
+    return;
+  }
+
   const cRect = cover.getBoundingClientRect();
   const sRect = canvas.getBoundingClientRect();
   const cx1 = cRect.left - sRect.left;
@@ -7232,6 +7488,11 @@ function toggleMusicShowLight(lightId, nextEnabled) {
   sendCommand({ action: "toggle_light", id: lightId, enabled: Boolean(nextEnabled) });
 }
 
+function toggleMusicNoEffects() {
+  const cur = Boolean(lastState?.music_settings?.no_effects);
+  sendCommand({ action: "music_update", patch: { no_effects: !cur } });
+}
+
 function musicShowLightsAll(on) {
   const allLights = getMusicAllLights(lastState);
   const ids = on ? allLights.map(l => l.id) : [];
@@ -7243,8 +7504,16 @@ function renderMusicShowLightsChips(s) {
   const countPill = document.getElementById("musicShowLightsCount");
   if (!box) return;
   const allLights = getMusicAllLights(s);
-  const activeCount = allLights.filter(l => Boolean(l.enabled) && l.available !== false && !l.overridden).length;
-  if (countPill) countPill.textContent = `${activeCount} / ${allLights.length} active`;
+  const selectedLights = allLights.filter(l => Boolean(l.enabled) && !l.overridden);
+  const activeCount = selectedLights.filter(l => l.available !== false).length;
+  const offlineSelected = selectedLights.length - activeCount;
+  if (countPill) {
+    if (offlineSelected > 0) {
+      countPill.textContent = `${selectedLights.length} / ${allLights.length} selected (${offlineSelected} offline)`;
+    } else {
+      countPill.textContent = `${activeCount} / ${allLights.length} active`;
+    }
+  }
 
   const key = allLights.map(l => `${l.id}:${l.name}`).join("|");
   if (key !== musicShowChipsKey) {
@@ -7283,11 +7552,12 @@ function renderMusicShowLightsChips(s) {
     const dot = document.getElementById(`mchip_dot_${l.id}`);
     const roleEl = document.getElementById(`mchip_role_${l.id}`);
     const isOffline = l.available === false;
-    const isActive = Boolean(l.enabled) && !isOffline && !l.overridden;
+    const isSelected = Boolean(l.enabled) && !l.overridden;
+    const isLiveActive = isSelected && !isOffline;
     if (chip) {
-      chip.classList.toggle("is-active", isActive);
+      chip.classList.toggle("is-active", isSelected);
       chip.classList.toggle("is-offline", isOffline);
-      chip.setAttribute("aria-pressed", String(isActive));
+      chip.setAttribute("aria-pressed", String(isSelected));
     }
     if (roleEl) {
       const roleId = s.music_settings?.lights?.[l.id]?.role || "wash";
@@ -7301,12 +7571,19 @@ function renderMusicShowLightsChips(s) {
         rgb = mSt.rgb || rgb;
         bri = Number(mSt.brightness) || 0;
       }
-      if (isActive && bri > 0) {
+      if (isLiveActive && bri > 0) {
         dot.style.background = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
         dot.style.boxShadow = `0 0 8px rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.9)`;
-      } else if (isActive) {
-        dot.style.background = "var(--cyan)";
-        dot.style.boxShadow = "0 0 6px rgba(24,212,255,0.65)";
+      } else if (isSelected) {
+        dot.style.background = isOffline ? "rgba(24,212,255,0.55)" : "var(--cyan)";
+        dot.style.boxShadow = isOffline ? "none" : "0 0 6px rgba(24,212,255,0.65)";
+      } else if (isOffline) {
+        dot.style.background = "rgba(255,92,138,0.45)";
+        dot.style.boxShadow = "none";
+      } else if ((Boolean(l.is_on) || Number(l.brightness) > 0)) {
+        const [r0, g0, b0] = l.rgb || [255, 255, 255];
+        dot.style.background = `rgba(${r0},${g0},${b0},0.65)`;
+        dot.style.boxShadow = "none";
       } else {
         dot.style.background = "rgba(255,255,255,0.20)";
         dot.style.boxShadow = "none";
@@ -7320,10 +7597,9 @@ function renderMusicLiveOrbs(s) {
   const box = document.getElementById("musicLiveOrbs");
   if (!box) return;
   const allLights = getMusicAllLights(s);
+  const selectedLights = allLights.filter(l => Boolean(l.enabled) && !l.overridden);
   // Only lights currently participating in the show (enabled, available in HA, not manually overridden)
-  const activeLights = allLights.filter(l =>
-    Boolean(l.enabled) && l.available !== false && !l.overridden
-  );
+  const activeLights = selectedLights.filter(l => l.available !== false);
   const activeIds = new Set(activeLights.map(l => l.id));
 
   // Manage empty-state label
@@ -7332,9 +7608,11 @@ function renderMusicLiveOrbs(s) {
     if (!emptyEl) {
       emptyEl = document.createElement("span");
       emptyEl.className = "music-dots-empty";
-      emptyEl.textContent = "No lights selected";
       box.appendChild(emptyEl);
     }
+    emptyEl.textContent = selectedLights.length > 0
+      ? "Selected lights offline in HA"
+      : "No lights selected";
   } else if (emptyEl) {
     emptyEl.remove();
   }
@@ -7780,8 +8058,10 @@ function renderRoomMap() {
 
   for (const l of lights) {
     const [r, g, b] = l.rgb || [120, 120, 255];
+    const isOffline = l.available === false;
+    const isLit = !isOffline && (Boolean(l.is_on) || Number(l.brightness) > 0);
     const grad = svgEl("radialGradient", { id: `glow_${l.id}` });
-    grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": `rgb(${r},${g},${b})`, "stop-opacity": l.enabled && s.enabled ? "0.75" : "0.1" }));
+    grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": `rgb(${r},${g},${b})`, "stop-opacity": isLit ? "0.75" : "0.08" }));
     grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": `rgb(${r},${g},${b})`, "stop-opacity": "0" }));
     defs.appendChild(grad);
   }
@@ -7815,15 +8095,18 @@ function renderRoomMap() {
 
   // Light halos & draggable nodes
   for (const l of lights) {
-    const radius = 34 + (l.brightness / 255) * 48;
+    const isOffline = l.available === false;
+    const isLit = !isOffline && (Boolean(l.is_on) || Number(l.brightness) > 0);
+    const radius = isLit ? (34 + (l.brightness / 255) * 48) : 22;
     svg.appendChild(svgEl("circle", { cx: l.x_cm, cy: l.y_cm, r: radius, fill: `url(#glow_${l.id})`, "pointer-events": "none" }));
     const isSel = l.id === selectedRoomLightId;
     const [r, g, b] = l.rgb || [100, 120, 200];
     const node = svgEl("circle", {
       cx: l.x_cm, cy: l.y_cm, r: isSel ? 9 : 7,
-      fill: l.enabled ? `rgb(${r},${g},${b})` : "#263252",
-      stroke: isSel ? "#ffffff" : "rgba(255,255,255,0.65)",
-      "stroke-width": isSel ? 2.5 : 1.3,
+      fill: isOffline ? "#3a1e2e" : (isLit ? `rgb(${r},${g},${b})` : "#263252"),
+      stroke: isOffline ? "#ff5c8a" : (isSel ? "#ffffff" : "rgba(255,255,255,0.65)"),
+      "stroke-width": isSel ? 2.5 : 1.5,
+      "stroke-dasharray": isOffline ? "2 2" : "none",
       style: unlocked ? "cursor:grab;" : "cursor:pointer;"
     });
     node.addEventListener("pointerdown", (ev) => {

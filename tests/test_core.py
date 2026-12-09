@@ -1426,3 +1426,313 @@ async def test_initial_ha_sync_switch_does_not_clobber_and_activate_mode(tmp_pat
     assert ctrl.enabled is True
     assert ctrl.mode == "music"
     assert ctrl.app_cfg.autostart is True
+
+
+def test_music_set_dynamic_palette_does_not_bypass_max_hz() -> None:
+    cfg = default_music_config()
+    cfg["palette"] = "cover_art"
+    cfg["lights"]["monitor_left"]["max_hz"] = 2.0  # 0.5s min interval
+    engine = MusicSyncEngine(cfg, ColorConfig().model_dump())
+
+    pal = [(255, 40, 80), (40, 180, 255), (255, 200, 40), (180, 60, 255)]
+    engine.set_dynamic_palette(pal)
+
+    t = np.linspace(0.0, 2048 / 48000.0, 2048, dtype=np.float32)
+    pcm = 0.25 * np.sin(2.0 * np.pi * 80.0 * t).astype(np.float32)
+
+    out1 = engine.step(pcm, pcm, ["monitor_left"], {"monitor_left": True}, {})
+    assert out1["monitor_left"].should_send is True
+
+    # Calling set_dynamic_palette with the SAME palette on the next 30 FPS frame
+    # must NOT invalidate _last_sent_ts or bypass max_hz throttling!
+    engine.set_dynamic_palette(list(pal))
+    out2 = engine.step(pcm, pcm, ["monitor_left"], {"monitor_left": True}, {})
+    assert out2["monitor_left"].should_send is False
+
+    # Changing to a genuinely DIFFERENT palette DOES trigger immediate refresh
+    new_pal = [(0, 255, 120), (255, 0, 180), (40, 90, 255), (255, 255, 255)]
+    engine.set_dynamic_palette(new_pal)
+    out3 = engine.step(pcm, pcm, ["monitor_left"], {"monitor_left": True}, {})
+    assert out3["monitor_left"].should_send is True
+
+
+@pytest.mark.asyncio
+async def test_music_no_effects_mode_and_global_realtime_ha_status(tmp_path: Path) -> None:
+    # 1) MusicSyncEngine no_effects disables strobe, hold_strobe, on_off_fx, and trigger rules
+    cfg = default_music_config()
+    cfg["palette"] = "neon_club"
+    cfg["no_effects"] = True
+    cfg["lights"]["pokoj_lsc_moodlight"] = {
+        "role": "strobe",
+        "lock_brightness": False,
+        "min_brightness": 0,
+        "max_brightness": 220,
+        "attack": 1.0,
+        "release": 0.35,
+        "max_hz": 10.0,
+        "disable_transition": True,
+        "on_off_fx": True,
+        "custom_color": None,
+    }
+    cfg["rules"] = [
+        {
+            "id": "r1",
+            "name": "Bass Red",
+            "enabled": True,
+            "source": "bass",
+            "light_id": "all",
+            "color": [255, 0, 0],
+            "behavior": "strobe",
+            "threshold": 0.05,
+            "min_brightness": 0,
+            "max_brightness": 255,
+            "priority": 10,
+        }
+    ]
+    engine = MusicSyncEngine(cfg, ColorConfig().model_dump())
+    engine.live_hold_strobe = True
+    t = np.linspace(0.0, 2048 / 48000.0, 2048, dtype=np.float32)
+    loud = 0.5 * np.sin(2.0 * np.pi * 65.0 * t).astype(np.float32)
+    outs = engine.step(
+        loud,
+        loud,
+        ["monitor_left", "pokoj_lsc_moodlight"],
+        {"monitor_left": True, "pokoj_lsc_moodlight": True},
+        {},
+    )
+    assert engine.telemetry["no_effects"] is True
+    assert engine.telemetry["strobe_firing"] is False
+    assert engine.telemetry["live_hold_strobe"] is False
+    assert outs["pokoj_lsc_moodlight"].on_off_only is False
+    assert outs["pokoj_lsc_moodlight"].state.brightness > 0
+    assert outs["monitor_left"].state.brightness > 0
+
+    # 2) Global real-time HA light status propagation into AmbientController snapshot
+    cfg_path = tmp_path / "config.yaml"
+    atomic_save_config(cfg_path, AppConfig())
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    ctrl.enabled = False
+
+    left_ent = ctrl.app_cfg.lights[0].entity_id
+    right_ent = ctrl.app_cfg.lights[1].entity_id
+    third_ent = ctrl.app_cfg.lights[2].entity_id
+
+    # Simulate real-time HA WS state_changed events
+    await ctrl.ha._dispatch_entity_state(
+        left_ent,
+        {
+            "state": "on",
+            "attributes": {"brightness": 180, "rgb_color": [255, 120, 40], "color_mode": "hs"},
+            "last_updated": "2026-12-09T12:45:00Z",
+        },
+        is_initial=False,
+    )
+    await ctrl.ha._dispatch_entity_state(
+        right_ent,
+        {
+            "state": "on",
+            "attributes": {
+                "brightness": 140,
+                "color_temp_kelvin": 3200,
+                "color_mode": "color_temp",
+            },
+            "last_updated": "2026-12-09T12:45:01Z",
+        },
+        is_initial=False,
+    )
+    await ctrl.ha._dispatch_entity_state(
+        third_ent,
+        {"state": "unavailable", "attributes": {}},
+        is_initial=False,
+    )
+
+    snap = ctrl.get_snapshot()
+    by_ent = {item["entity_id"]: item for item in snap["lights"]}
+    assert by_ent[left_ent]["is_on"] is True
+    assert by_ent[left_ent]["brightness"] == 180
+    assert by_ent[left_ent]["rgb"] == [255, 120, 40]
+    assert by_ent[left_ent]["ha_state"]["state"] == "on"
+
+    assert by_ent[right_ent]["is_on"] is True
+    assert by_ent[right_ent]["brightness"] == 140
+    assert by_ent[right_ent]["ha_state"]["color_temp_kelvin"] == 3200
+    assert any(c > 0 for c in by_ent[right_ent]["rgb"])
+
+    assert by_ent[third_ent]["available"] is False
+    assert by_ent[third_ent]["is_on"] is False
+    assert by_ent[third_ent]["brightness"] == 0
+
+    summary = snap["lights_summary"]
+    assert summary["total"] == len(ctrl.app_cfg.lights)
+    assert summary["offline"] >= 1
+    assert summary["on"] >= 2
+
+    # Controller update_music_settings toggles no_effects cleanly
+    ctrl.update_music_settings({"no_effects": True})
+    assert ctrl.music_cfg["no_effects"] is True
+    ctrl.update_music_settings({"no_effects": False})
+    assert ctrl.music_cfg["no_effects"] is False
+
+
+@pytest.mark.asyncio
+async def test_lights_hub_color_temp_fallback_and_manual_state_preservation(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    cfg = AppConfig()
+    # Disable sync on monitor_left and enable sync on monitor_right
+    cfg.lights[0].enabled = False
+    cfg.lights[1].enabled = True
+    atomic_save_config(cfg_path, cfg)
+
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    ctrl.ha.connected = True
+    ctrl.enabled = True
+    ctrl.mode = "bias"
+
+    sent: list[tuple[str, dict[str, Any]]] = []
+
+    async def fake_call(
+        domain: str, service: str, service_data: dict[str, Any], max_wait: float = 2.5
+    ) -> bool:
+        sent.append((f"{domain}.{service}", dict(service_data)))
+        return True
+
+    ctrl.ha.call_service_wait = fake_call  # type: ignore[method-assign]
+
+    left_ent = ctrl.app_cfg.lights[0].entity_id
+    right_ent = ctrl.app_cfg.lights[1].entity_id
+
+    # AmbientL only supports hs + white (no color_temp); AmbientR supports color_temp + hs
+    await ctrl.ha._dispatch_entity_state(
+        left_ent,
+        {
+            "state": "on",
+            "attributes": {
+                "supported_color_modes": ["hs", "white"],
+                "color_mode": "hs",
+                "brightness": 88,
+                "rgb_color": [255, 41, 109],
+            },
+        },
+        is_initial=False,
+    )
+    await ctrl.ha._dispatch_entity_state(
+        right_ent,
+        {
+            "state": "on",
+            "attributes": {
+                "supported_color_modes": ["color_temp", "hs"],
+                "color_mode": "hs",
+                "brightness": 120,
+                "rgb_color": [40, 120, 255],
+            },
+        },
+        is_initial=False,
+    )
+
+    # 1) Kelvin on HS-only light must fall back to rgb_color (not ignored color_temp_kelvin)
+    await ctrl.manual_control_light(ctrl.app_cfg.lights[0].id, on=True, kelvin=2700)
+    assert sent[-1][0] == "light.turn_on"
+    assert "color_temp_kelvin" not in sent[-1][1]
+    assert "rgb_color" in sent[-1][1]
+    assert sent[-1][1]["brightness"] == 88  # preserved existing HA brightness
+
+    # Kelvin on light that DOES support color_temp uses native color_temp_kelvin
+    await ctrl.manual_control_light(ctrl.app_cfg.lights[1].id, on=True, kelvin=2700)
+    assert sent[-1][0] == "light.turn_on"
+    assert sent[-1][1]["color_temp_kelvin"] == 2700
+    assert "rgb_color" not in sent[-1][1]
+    assert ctrl._is_overridden(ctrl.app_cfg.lights[1].id) is True
+
+    # 2) Sync step must NOT wipe disabled light state; changing brightness preserves color
+    await ctrl.ha._dispatch_entity_state(
+        left_ent,
+        {
+            "state": "on",
+            "attributes": {
+                "supported_color_modes": ["hs", "white"],
+                "color_mode": "hs",
+                "brightness": 190,
+                "rgb_color": [255, 41, 109],
+            },
+        },
+        is_initial=False,
+    )
+    await ctrl._run_bias_step()
+    await ctrl.manual_control_light(ctrl.app_cfg.lights[0].id, on=True, brightness=128)
+    assert sent[-1][1]["rgb_color"] == [255, 41, 109]
+    assert sent[-1][1]["brightness"] == 128
+    # Disabled light must NOT trigger spurious manual override
+    assert ctrl._is_overridden(ctrl.app_cfg.lights[0].id) is False
+
+    # 3) Immediate snapshot reflects optimistic color without snapping back to stale ha_st
+    await ctrl.manual_control_light(ctrl.app_cfg.lights[0].id, on=True, rgb="#00c2ff")
+    snap = ctrl.get_snapshot()
+    left_snap = next(x for x in snap["lights"] if x["id"] == ctrl.app_cfg.lights[0].id)
+    assert left_snap["rgb"] == [0, 194, 255]
+    assert left_snap["brightness"] == 128
+
+    # 4) Plain power-ON on an enabled light clears manual override so sync can drive colors
+    assert ctrl._is_overridden(ctrl.app_cfg.lights[1].id) is True
+    await ctrl.manual_control_light(ctrl.app_cfg.lights[1].id, on=True)
+    assert ctrl._is_overridden(ctrl.app_cfg.lights[1].id) is False
+
+
+@pytest.mark.asyncio
+async def test_activate_mode_auto_enables_lit_lights_and_closes_capture_on_bias(
+    tmp_path: Path,
+) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    cfg = AppConfig()
+    for lt in cfg.lights:
+        lt.enabled = False
+    cfg.mode = "bias"
+    cfg.autostart = False
+    atomic_save_config(cfg_path, cfg)
+
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    ctrl.ha.connected = True
+
+    async def fake_call(
+        domain: str, service: str, service_data: dict[str, Any], max_wait: float = 2.5
+    ) -> bool:
+        return True
+
+    ctrl.ha.call_service_wait = fake_call  # type: ignore[method-assign]
+
+    # Only monitor_left and monitor_right are currently ON in HA
+    await ctrl.ha._dispatch_entity_state(
+        ctrl.app_cfg.lights[0].entity_id,
+        {"state": "on", "attributes": {"brightness": 190, "rgb_color": [255, 236, 214]}},
+        is_initial=False,
+    )
+    await ctrl.ha._dispatch_entity_state(
+        ctrl.app_cfg.lights[1].entity_id,
+        {"state": "on", "attributes": {"brightness": 190, "rgb_color": [255, 236, 214]}},
+        is_initial=False,
+    )
+    await ctrl.ha._dispatch_entity_state(
+        ctrl.app_cfg.lights[2].entity_id,
+        {"state": "off", "attributes": {}},
+        is_initial=False,
+    )
+
+    closed_count = 0
+
+    async def fake_close() -> None:
+        nonlocal closed_count
+        closed_count += 1
+
+    ctrl.capture.close = fake_close  # type: ignore[method-assign]
+
+    await ctrl.activate_mode("ambient")
+    assert ctrl.enabled is True
+    assert ctrl.mode == "ambient"
+    assert [lt.id for lt in ctrl.app_cfg.lights if lt.enabled] == [
+        ctrl.app_cfg.lights[0].id,
+        ctrl.app_cfg.lights[1].id,
+    ]
+    assert "capture_status" in ctrl.get_snapshot()
+
+    # Leaving ambient for bias closes screen capture cleanly
+    await ctrl.set_mode("bias")
+    assert closed_count == 1
