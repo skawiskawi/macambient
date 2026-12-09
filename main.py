@@ -464,6 +464,8 @@ class AmbientController:
         ]
         if entities:
             await self.ha.set_managed_lights(entities)
+        if self.ha.sync_switch:
+            await self.ha.set_sync_switch(self.enabled)
 
     async def _on_ha_remote_toggle(self, state: bool) -> None:
         if self.enabled != state:
@@ -487,18 +489,30 @@ class AmbientController:
             self._invalidate_all_outputs(light.id)
 
     async def _on_external_light_change(
-        self, entity_id: str, _state_obj: dict[str, Any]
+        self, entity_id: str, state_obj: dict[str, Any]
     ) -> None:
-        if not self.app_cfg.home_assistant.manual_override_enabled:
+        if not self.enabled or not self.app_cfg.home_assistant.manual_override_enabled:
             return
         light = self._find_light_by_entity(entity_id)
-        if light is None:
+        if light is None or not light.enabled:
             return
         timeout = float(self.app_cfg.home_assistant.manual_override_timeout_sec)
         if timeout <= 0.0:
             return
         self._manual_overrides[light.id] = time.monotonic() + timeout
-        logger.info("Manual override detected on %s for %.0fs.", entity_id, timeout)
+        ctx = state_obj.get("context") if isinstance(state_obj, dict) else None
+        attrs = state_obj.get("attributes") if isinstance(state_obj, dict) else None
+        logger.info(
+            "Manual override detected on %s for %.0fs "
+            "(state=%s, bri=%s, rgb=%s, user_id=%s, parent_id=%s).",
+            entity_id,
+            timeout,
+            state_obj.get("state") if isinstance(state_obj, dict) else None,
+            attrs.get("brightness") if isinstance(attrs, dict) else None,
+            attrs.get("rgb_color") if isinstance(attrs, dict) else None,
+            ctx.get("user_id") if isinstance(ctx, dict) else None,
+            ctx.get("parent_id") if isinstance(ctx, dict) else None,
+        )
 
     async def set_system_sleeping(self, sleeping: bool) -> None:
         if self.system_sleeping == sleeping:
@@ -583,6 +597,13 @@ class AmbientController:
 
         if sync_ha:
             await self.ha.set_sync_switch(self.enabled)
+        self._schedule_autosave(0.2)
+
+    async def activate_mode(self, mode: str) -> None:
+        if mode in VALID_MODES and self.mode != mode:
+            await self.set_mode(mode, sync_ha=True)
+        if not self.enabled:
+            await self.set_enabled(True, sync_ha=True)
 
     async def set_mode(self, mode: str, sync_ha: bool = True) -> None:
         if mode not in VALID_MODES:
@@ -639,6 +660,37 @@ class AmbientController:
                 await self._send_fixture(
                     light, (0, 0, 0), 0, transition=0.2, turn_off=True, immediate=True
                 )
+        self._schedule_autosave(0.2)
+
+    async def set_lights_enabled_batch(self, enabled_ids: Sequence[str]) -> None:
+        wanted = {str(lid) for lid in enabled_ids if lid}
+        turned_off: list[LightFixtureConfig] = []
+        changed = False
+        for lt in self.app_cfg.lights:
+            want = lt.id in wanted
+            if want and lt.id in self._manual_overrides:
+                self.clear_manual_override(lt.id)
+            if lt.enabled != want:
+                changed = True
+                lt.enabled = want
+                self.clear_manual_override(lt.id)
+                self.color_engine.reset_light(lt.id)
+                self._invalidate_all_outputs(lt.id)
+                if not want:
+                    self.light_states[lt.id] = ZoneState()
+                    turned_off.append(lt)
+
+        if not changed:
+            return
+
+        self._sync_monitor_preview_states()
+        if turned_off and self.enabled:
+            async with self._light_io_lock:
+                await self._ensure_snapshot()
+                for lt in turned_off:
+                    await self._send_fixture(
+                        lt, (0, 0, 0), 0, transition=0.2, turn_off=True, immediate=True
+                    )
         self._schedule_autosave(0.2)
 
     async def set_monitor_enabled(self, side: str, enabled: bool) -> None:

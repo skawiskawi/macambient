@@ -1182,3 +1182,247 @@ async def test_app_settings_token_persistence_and_masking(
     assert "HA_TOKEN=" not in env_path.read_text(encoding="utf-8")
     assert "OTHER_KEY=keep_me" in env_path.read_text(encoding="utf-8")
     assert ctrl.get_snapshot()["app_settings"]["ha_token_configured"] is False
+
+
+@pytest.mark.asyncio
+async def test_set_lights_enabled_batch(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    atomic_save_config(cfg_path, AppConfig())
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+
+    # Select first 3 lights
+    first_three = [lt.id for lt in ctrl.app_cfg.lights[:3]]
+    await ctrl.set_lights_enabled_batch(first_three)
+    assert [lt.id for lt in ctrl.app_cfg.lights if lt.enabled] == first_three
+
+    # Turn off all
+    await ctrl.set_lights_enabled_batch([])
+    assert [lt.id for lt in ctrl.app_cfg.lights if lt.enabled] == []
+
+    # Turn on all
+    all_ids = [lt.id for lt in ctrl.app_cfg.lights]
+    await ctrl.set_lights_enabled_batch(all_ids)
+    assert [lt.id for lt in ctrl.app_cfg.lights if lt.enabled] == all_ids
+
+
+@pytest.mark.asyncio
+async def test_tuya_manual_override_false_positive_protection() -> None:
+    triggered: list[str] = []
+
+    async def on_ext(entity_id: str, _state_obj: dict[str, Any]) -> None:
+        triggered.append(entity_id)
+
+    client = HomeAssistantClient(
+        url="http://localhost:8123",
+        token=secrets.token_hex(16),
+        managed_lights=["light.pokoj_lampa"],
+        on_external_light_change=on_ext,
+    )
+    client.connected = True
+    now = 500.0
+
+    # 1) HA normalizes rgb_color to full value (max=255) in hs/xy mode:
+    #    sending (120, 40, 20) -> HA reports [255, 85, 42] must NOT trigger override
+    cmd1 = LightCommand(entity_id="light.pokoj_lampa", rgb=(120, 40, 20), brightness=150)
+    cmd2 = LightCommand(entity_id="light.pokoj_lampa", rgb=(20, 60, 180), brightness=70)
+    client._recent_commands["light.pokoj_lampa"] = (now + 0.2, cmd2)
+    client._recent_history["light.pokoj_lampa"] = __import__("collections").deque(
+        [(now, cmd1), (now + 0.2, cmd2)], maxlen=64
+    )
+
+    assert (
+        client._is_external_light_change(
+            "light.pokoj_lampa",
+            {
+                "state": "on",
+                "attributes": {"brightness": 148, "rgb_color": [255, 85, 42]},
+                "context": {"id": "ctx-tuya-norm", "parent_id": None, "user_id": None},
+            },
+            now=now + 0.4,
+        )
+        is False
+    )
+
+    # 2) Tuya split-DPS intermediate packet (color from cmd1 + brightness from cmd2) -> NOT override
+    assert (
+        client._is_external_light_change(
+            "light.pokoj_lampa",
+            {
+                "state": "on",
+                "attributes": {"brightness": 72, "rgb_color": [255, 85, 42]},
+                "context": {"id": "ctx-tuya-split", "parent_id": None, "user_id": None},
+            },
+            now=now + 0.5,
+        )
+        is False
+    )
+
+    # 3) Reconnection recovery from unavailable -> NOT override
+    assert (
+        client._is_external_light_change(
+            "light.pokoj_lampa",
+            {
+                "state": "on",
+                "attributes": {"brightness": 255, "rgb_color": [255, 255, 255]},
+                "context": {"id": "ctx-reconn", "parent_id": None, "user_id": None},
+            },
+            now=now + 20.0,
+            from_state={"state": "unavailable", "attributes": {}},
+        )
+        is False
+    )
+
+    # 4) Non-visual metadata refresh (same visual state) -> NOT override
+    same_state = {
+        "state": "on",
+        "attributes": {"brightness": 255, "rgb_color": [0, 255, 0], "rssi": -55},
+        "context": {"id": "ctx-meta", "parent_id": None, "user_id": None},
+    }
+    assert (
+        client._is_external_light_change(
+            "light.pokoj_lampa",
+            same_state,
+            now=now + 20.0,
+            from_state={
+                "state": "on",
+                "attributes": {"brightness": 255, "rgb_color": [0, 255, 0], "rssi": -58},
+            },
+        )
+        is False
+    )
+
+    # 5) Explicit HA UI / Mobile App action (user_id present) -> genuine override!
+    assert (
+        client._is_external_light_change(
+            "light.pokoj_lampa",
+            {
+                "state": "on",
+                "attributes": {"brightness": 240, "rgb_color": [255, 255, 0]},
+                "context": {"id": "ctx-ha-ui", "parent_id": None, "user_id": "user-123"},
+            },
+            now=now + 0.6,
+            from_state={
+                "state": "on",
+                "attributes": {"brightness": 70, "rgb_color": [28, 85, 255]},
+            },
+        )
+        is True
+    )
+
+    # 6) Settled (>8s) Tuya Smart Life app color change (user_id=None) -> genuine override!
+    assert (
+        client._is_external_light_change(
+            "light.pokoj_lampa",
+            {
+                "state": "on",
+                "attributes": {"brightness": 240, "rgb_color": [255, 200, 0]},
+                "context": {"id": "ctx-smartlife", "parent_id": None, "user_id": None},
+            },
+            now=now + 12.0,
+            from_state={
+                "state": "on",
+                "attributes": {"brightness": 70, "rgb_color": [28, 85, 255]},
+            },
+        )
+        is True
+    )
+
+    # 7) WS race condition: state_changed arrives BEFORE call_service result records context.id
+    rpc_gate = asyncio.Event()
+
+    async def slow_call(
+        domain: str, service: str, service_data: dict[str, Any], max_wait: float = 2.5
+    ) -> bool:
+        await rpc_gate.wait()
+        # Simulate HA result frame arriving right after the event
+        await client._handle_message(
+            {
+                "type": "result",
+                "id": 999,
+                "success": True,
+                "result": {"context": {"id": "ctx-inflight-1", "user_id": "token-owner"}},
+            }
+        )
+        return True
+
+    client.call_service_wait = slow_call  # type: ignore[method-assign]
+    cmd_task = asyncio.create_task(
+        client.set_light_immediate("light.pokoj_lampa", (255, 0, 128), 200)
+    )
+    await asyncio.sleep(0.01)
+
+    # Event arrives WHILE call_service is still in-flight (ctx-inflight-1 not recorded yet!)
+    await client._handle_message(
+        {
+            "type": "event",
+            "event": {
+                "variables": {
+                    "trigger": {
+                        "entity_id": "light.pokoj_lampa",
+                        "from_state": {
+                            "state": "on",
+                            "attributes": {"brightness": 70, "rgb_color": [28, 85, 255]},
+                        },
+                        "to_state": {
+                            "state": "on",
+                            "attributes": {"brightness": 199, "rgb_color": [255, 0, 130]},
+                            "context": {
+                                "id": "ctx-inflight-1",
+                                "parent_id": None,
+                                "user_id": "token-owner",
+                            },
+                        },
+                    }
+                }
+            },
+        }
+    )
+    rpc_gate.set()
+    await cmd_task
+    await asyncio.sleep(0.02)
+    assert triggered == []
+
+
+@pytest.mark.asyncio
+async def test_initial_ha_sync_switch_does_not_clobber_and_activate_mode(tmp_path: Path) -> None:
+    toggled: list[bool] = []
+
+    async def on_toggle(val: bool) -> None:
+        toggled.append(val)
+
+    client = HomeAssistantClient(
+        url="http://localhost:8123",
+        token=secrets.token_hex(16),
+        sync_switch="input_boolean.mac_ambient_sync",
+        on_remote_toggle=on_toggle,
+    )
+    # Initial state snapshot from HA must NOT force sync OFF
+    await client._dispatch_entity_state(
+        "input_boolean.mac_ambient_sync",
+        {"state": "off"},
+        is_initial=True,
+    )
+    assert toggled == []
+
+    # Live HA state change MUST still toggle sync
+    await client._dispatch_entity_state(
+        "input_boolean.mac_ambient_sync",
+        {"state": "on"},
+        is_initial=False,
+    )
+    assert toggled == [True]
+
+    # activate_mode enables sync even when already in music mode and updates autostart
+    cfg_path = tmp_path / "config.yaml"
+    cfg = AppConfig()
+    cfg.mode = "music"
+    cfg.autostart = False
+    atomic_save_config(cfg_path, cfg)
+
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    assert ctrl.enabled is False
+    assert ctrl.mode == "music"
+    await ctrl.activate_mode("music")
+    assert ctrl.enabled is True
+    assert ctrl.mode == "music"
+    assert ctrl.app_cfg.autostart is True

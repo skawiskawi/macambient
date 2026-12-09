@@ -1290,7 +1290,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
     padding: 8px 16px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
@@ -1298,26 +1297,50 @@
     -webkit-backdrop-filter: blur(18px) saturate(170%);
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 24px -10px rgba(0, 0, 0, 0.55);
-    min-height: 34px;
+    min-height: 36px;
+    transition: padding 260ms ease;
   }
   .music-live-orbs {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
     flex-wrap: wrap;
+    min-height: 19px;
   }
-  .music-lamp-dot-btn {
-    background: transparent;
-    border: none;
-    padding: 2px;
-    border-radius: 50%;
-    cursor: pointer;
-    display: grid;
+  .music-lamp-dot {
+    width: 19px;
+    height: 19px;
+    margin: 0 5px;
+    display: inline-grid;
     place-items: center;
-    transition: transform 140ms ease;
+    cursor: default;
+    user-select: none;
+    pointer-events: none;
+    opacity: 1;
+    transform: scale(1);
+    transition:
+      width 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      margin 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 220ms ease,
+      transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .music-lamp-dot-btn:hover { transform: scale(1.28); }
+  .music-lamp-dot.is-entering {
+    width: 0;
+    margin: 0;
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  .music-lamp-dot.is-leaving {
+    width: 0;
+    margin: 0;
+    opacity: 0;
+    transform: scale(0.15);
+    transition:
+      width 220ms cubic-bezier(0.4, 0, 0.2, 1),
+      margin 220ms cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 180ms ease,
+      transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
   .music-lamp-circle {
     width: 15px;
     height: 15px;
@@ -1325,6 +1348,97 @@
     border: 1.5px solid rgba(255, 255, 255, 0.34);
     background: #141d38;
     will-change: transform, box-shadow, background;
+  }
+  .music-dots-empty {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0 4px;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* COMPACT MUSIC SHOW LIGHTS SELECTOR (BELOW PLAYER, ABOVE ADVANCED) */
+  .music-lights-picker-card {
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .music-lights-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .music-lights-picker-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .music-lights-picker-title strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .music-lights-chips {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .music-light-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 31px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 180ms ease,
+      transform 120ms ease;
+  }
+  .music-light-chip:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: var(--border-strong);
+    color: var(--text-soft);
+  }
+  .music-light-chip:active { transform: scale(0.97); }
+  .music-light-chip.is-active {
+    background: linear-gradient(135deg, rgba(24, 212, 255, 0.16), rgba(209, 75, 255, 0.18));
+    border-color: rgba(255, 255, 255, 0.30);
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(24, 212, 255, 0.45);
+  }
+  .music-light-chip.is-offline {
+    opacity: 0.48;
+    border-style: dashed;
+  }
+  .music-light-chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    flex-shrink: 0;
+    transition: background 120ms linear, box-shadow 120ms linear;
+  }
+  .music-light-chip-role {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    opacity: 0.85;
+  }
+  .music-light-chip.is-active .music-light-chip-role {
+    color: rgba(227, 235, 255, 0.78);
   }
   .music-player-bottom {
     width: 100%;
@@ -1479,6 +1593,7 @@
   body.music-fullscreen .sidebar,
   body.music-fullscreen .page-header,
   body.music-fullscreen .footer-strip,
+  body.music-fullscreen #musicLightsPickerCard,
   body.music-fullscreen #musicAdvancedPanel,
   body.music-fullscreen #errorBanner,
   body.music-fullscreen #overrideBanner,
@@ -2243,6 +2358,10 @@
       <span id="overrideBannerText">Manual override active</span>
       <button class="btn btn-sm" onclick="clearOverride(null)">Resume Sync</button>
     </div>
+    <div id="syncPausedBanner" class="override-banner hidden" role="status">
+      <span id="syncPausedBannerText">Sync is paused — lights are not receiving live updates</span>
+      <button class="btn btn-sm btn-cta" onclick="startSyncForCurrentPage()">Start Sync</button>
+    </div>
 
     <!-- ==========================================
          PAGE 1: LIGHTS (MANUAL CONTROL & QUICK MOODS)
@@ -2648,13 +2767,25 @@
           <div class="music-dots-tray">
             <div id="musicLiveOrbs" class="music-live-orbs"></div>
           </div>
-          <div id="lampDotTooltip" class="lamp-dot-tooltip"></div>
-          <div id="lampDotPop" class="lamp-dot-pop hidden"></div>
         </div>
+      </div>
 
-        <div class="music-player-bottom">
-          <button id="musicAdvToggleBtn" class="btn music-adv-trigger" onclick="toggleMusicAdvanced()" aria-expanded="false">Advanced ▾</button>
+      <div id="musicLightsPickerCard" class="glass-card music-lights-picker-card">
+        <div class="music-lights-picker-head">
+          <div class="music-lights-picker-title">
+            <strong>Show Lights</strong>
+            <span id="musicShowLightsCount" class="pill cyan num">0 / 0</span>
+          </div>
+          <div class="btn-cluster">
+            <button type="button" class="btn btn-sm btn-cta" onclick="musicShowLightsAll(true)">Turn On All</button>
+            <button type="button" class="btn btn-sm" onclick="musicShowLightsAll(false)">Turn Off All</button>
+          </div>
         </div>
+        <div id="musicShowLightsChips" class="music-lights-chips"></div>
+      </div>
+
+      <div class="music-player-bottom">
+        <button id="musicAdvToggleBtn" class="btn music-adv-trigger" onclick="toggleMusicAdvanced()" aria-expanded="false">Advanced ▾</button>
       </div>
 
       <div id="musicAdvancedPanel" class="music-advanced-panel hidden">
@@ -2673,7 +2804,7 @@
                 onpointerleave="musicFx('hold_strobe', false)">Hold Strobe</button>
               <button class="btn btn-sm fx-blackout-btn" onclick="musicFx('blackout', null)">Blackout</button>
               <button class="btn btn-sm" onclick="musicFx('next_color', null)">Next Color ↻</button>
-              <button id="fftQuickActivateBtn" class="btn btn-sm btn-cta hidden" onclick="setMode('music')">Enable Music Sync</button>
+              <button id="fftQuickActivateBtn" class="btn btn-sm btn-cta hidden" onclick="activateMode('music')">Enable Music Sync</button>
             </div>
           </div>
           <div class="fft-meter-grid">
@@ -3640,6 +3771,9 @@ let scenesBuiltKey = "";
 let alertTargetBuiltKey = "";
 let openCalibDrawers = new Set(Array.isArray(lsGet("openCalibDrawers", [])) ? lsGet("openCalibDrawers", []) : []);
 let musicLiveOrbsKey = null;
+let musicShowChipsKey = null;
+let musicEntryNeedsDefault = false;
+let musicDotLeaveTimers = {};
 let lastCoverSrcKey = "";
 let musicAdvancedOpen = Boolean(lsGet("musicAdvancedOpen", false));
 let musicPalettesBuiltKey = "";
@@ -3758,6 +3892,7 @@ const demoState = {
    ========================================================= */
 function navigate(page, pushHash = true) {
   if (!PAGE_META[page]) page = "dashboard";
+  const wasPage = currentPage;
   currentPage = page;
   lsSet("lastPage", page);
 
@@ -3785,9 +3920,16 @@ function navigate(page, pushHash = true) {
     appSettingsSynced = false;
     if (lastState) renderAppSettings(lastState);
   }
-  if (page === "music" && liveBackendConnected) {
-    sendCommand({ action: "refresh_cover_art" });
+  if (page === "music") {
+    if (wasPage !== "music" || !lastState) {
+      musicEntryNeedsDefault = true;
+      if (lastState) applyMusicEntryDefaultLights(lastState);
+    }
+    if (liveBackendConnected) {
+      sendCommand({ action: "refresh_cover_art" });
+    }
   }
+  if (lastState) updateSyncPausedBanner(lastState);
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
@@ -3945,6 +4087,7 @@ function handleDemoCommand(msg) {
   const a = msg.action;
   if (a === "toggle") demoState.enabled = !demoState.enabled;
   else if (a === "set_mode") { demoState.mode = msg.mode; demoState.test_mode = null; }
+  else if (a === "activate_mode") { demoState.mode = msg.mode; demoState.test_mode = null; demoState.enabled = true; }
   else if (a === "set_test") {
     demoState.test_mode = msg.name;
     if (msg.name && TEST_COLORS[msg.name]) {
@@ -3953,6 +4096,18 @@ function handleDemoCommand(msg) {
       demoState.right.rgb = [...c];
       demoState.room_lights.forEach(r => { r.rgb = [...c]; });
     }
+  } else if (a === "toggle_light") {
+    if (msg.id === "monitor_left") demoState.left.enabled = Boolean(msg.enabled);
+    else if (msg.id === "monitor_right") demoState.right.enabled = Boolean(msg.enabled);
+    else {
+      const rm = demoState.room_lights.find(x => x.id === msg.id);
+      if (rm) rm.enabled = Boolean(msg.enabled);
+    }
+  } else if (a === "set_lights_enabled" && Array.isArray(msg.enabled_ids)) {
+    const wanted = new Set(msg.enabled_ids);
+    demoState.left.enabled = wanted.has("monitor_left");
+    demoState.right.enabled = wanted.has("monitor_right");
+    demoState.room_lights.forEach(r => { r.enabled = wanted.has(r.id); });
   } else if (a === "preset" && PRESETS[msg.name]) {
     Object.assign(demoState.settings, PRESETS[msg.name]);
     syncInputs(demoState.settings);
@@ -5041,6 +5196,9 @@ function renderState(s) {
   }
 
   renderLightsHub(s);
+  if (currentPage === "music" && musicEntryNeedsDefault) {
+    applyMusicEntryDefaultLights(s);
+  }
   renderMusicState(s);
   renderAccentState(s);
   renderV32Extensions(s);
@@ -5188,12 +5346,51 @@ function pushCfg() {
   sendCommand({ action: "update_settings", settings: payload });
 }
 
-document.getElementById("toggleBtn").onclick = () => sendCommand({ action: "toggle" });
+document.getElementById("toggleBtn").onclick = () => {
+  if (!lastState?.enabled && currentPage === "music" && lastState?.mode !== "music") {
+    activateMode("music");
+    return;
+  }
+  sendCommand({ action: "toggle" });
+};
 
 function setMode(mode) {
   accentSynced = false;
   musicSynced = false;
   sendCommand({ action: "set_mode", mode });
+}
+
+function activateMode(mode) {
+  accentSynced = false;
+  musicSynced = false;
+  sendCommand({ action: "activate_mode", mode });
+}
+
+function startSyncForCurrentPage() {
+  if (currentPage === "music") {
+    activateMode("music");
+  } else {
+    const mode = lastState?.mode || "ambient";
+    activateMode(mode === "music" && currentPage === "ambient" ? "ambient" : mode);
+  }
+}
+
+function updateSyncPausedBanner(s) {
+  const banner = document.getElementById("syncPausedBanner");
+  const txt = document.getElementById("syncPausedBannerText");
+  if (!banner) return;
+  const isSyncPage = currentPage === "music" || currentPage === "ambient";
+  const showBanner = isSyncPage && (!s.enabled || (currentPage === "music" && s.mode !== "music"));
+  banner.classList.toggle("hidden", !showBanner);
+  if (txt && showBanner) {
+    if (!s.enabled) {
+      txt.textContent = currentPage === "music"
+        ? "Sync is OFF — Music Sync is in preview only. Start Sync to send live colors to your lights."
+        : "Sync is OFF — lights are not receiving live updates.";
+    } else {
+      txt.textContent = `Current active mode is "${s.mode}" — click Start Sync to switch lights to Music Sync.`;
+    }
+  }
 }
 
 function applyPreset(name) {
@@ -7012,67 +7209,191 @@ function animateMusicLiveOrbs(dt) {
   }
 }
 
+function getMusicAllLights(s) {
+  if (Array.isArray(s?.lights)) return s.lights;
+  return [
+    { id: "monitor_left", name: "Monitor Left", enabled: s?.left?.enabled, available: s?.left?.available, overridden: s?.left?.overridden, rgb: s?.left?.rgb || [0,0,0], brightness: s?.left?.brightness || 0 },
+    { id: "monitor_right", name: "Monitor Right", enabled: s?.right?.enabled, available: s?.right?.available, overridden: s?.right?.overridden, rgb: s?.right?.rgb || [0,0,0], brightness: s?.right?.brightness || 0 },
+    ...(s?.room_lights || [])
+  ];
+}
+
+function applyMusicEntryDefaultLights(s) {
+  const allLights = getMusicAllLights(s);
+  if (!allLights.length) return;
+  musicEntryNeedsDefault = false;
+  const avail = allLights.filter(l => l.available !== false);
+  const src = avail.length ? avail : allLights;
+  const firstThree = src.slice(0, 3).map(l => l.id);
+  sendCommand({ action: "set_lights_enabled", enabled_ids: firstThree });
+}
+
+function toggleMusicShowLight(lightId, nextEnabled) {
+  sendCommand({ action: "toggle_light", id: lightId, enabled: Boolean(nextEnabled) });
+}
+
+function musicShowLightsAll(on) {
+  const allLights = getMusicAllLights(lastState);
+  const ids = on ? allLights.map(l => l.id) : [];
+  sendCommand({ action: "set_lights_enabled", enabled_ids: ids });
+}
+
+function renderMusicShowLightsChips(s) {
+  const box = document.getElementById("musicShowLightsChips");
+  const countPill = document.getElementById("musicShowLightsCount");
+  if (!box) return;
+  const allLights = getMusicAllLights(s);
+  const activeCount = allLights.filter(l => Boolean(l.enabled) && l.available !== false && !l.overridden).length;
+  if (countPill) countPill.textContent = `${activeCount} / ${allLights.length} active`;
+
+  const key = allLights.map(l => `${l.id}:${l.name}`).join("|");
+  if (key !== musicShowChipsKey) {
+    box.innerHTML = "";
+    if (!allLights.length) {
+      box.innerHTML = `<span style="font-size:12px;color:var(--text-muted);">No lights configured. Import lights in the Lights tab.</span>`;
+    } else {
+      for (const l of allLights) {
+        const sid = escapeHtml(l.id);
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "music-light-chip";
+        chip.id = `mchip_${l.id}`;
+        chip.innerHTML = `
+          <span id="mchip_dot_${sid}" class="music-light-chip-dot"></span>
+          <span>${escapeHtml(l.name)}</span>
+          <span id="mchip_role_${sid}" class="music-light-chip-role"></span>
+        `;
+        chip.addEventListener("click", () => {
+          const cur = getMusicAllLights(lastState).find(x => x.id === l.id);
+          const isCurrentlyIn = Boolean(cur?.enabled && !cur?.overridden);
+          toggleMusicShowLight(l.id, !isCurrentlyIn);
+        });
+        box.appendChild(chip);
+      }
+    }
+    musicShowChipsKey = key;
+  }
+
+  const roleLabelMap = Object.fromEntries(QUICK_DOT_ROLES);
+  const musicStates = s.music_telemetry?.light_states || {};
+  const isMusicMode = s.mode === "music";
+
+  for (const l of allLights) {
+    const chip = document.getElementById(`mchip_${l.id}`);
+    const dot = document.getElementById(`mchip_dot_${l.id}`);
+    const roleEl = document.getElementById(`mchip_role_${l.id}`);
+    const isOffline = l.available === false;
+    const isActive = Boolean(l.enabled) && !isOffline && !l.overridden;
+    if (chip) {
+      chip.classList.toggle("is-active", isActive);
+      chip.classList.toggle("is-offline", isOffline);
+      chip.setAttribute("aria-pressed", String(isActive));
+    }
+    if (roleEl) {
+      const roleId = s.music_settings?.lights?.[l.id]?.role || "wash";
+      roleEl.textContent = isOffline ? "Offline" : (roleLabelMap[roleId] || roleId);
+    }
+    if (dot) {
+      const mSt = musicStates[l.id];
+      let rgb = l.rgb || [0, 0, 0];
+      let bri = Number(l.brightness) || 0;
+      if (isMusicMode && mSt && (s.enabled || s.music_telemetry?.active)) {
+        rgb = mSt.rgb || rgb;
+        bri = Number(mSt.brightness) || 0;
+      }
+      if (isActive && bri > 0) {
+        dot.style.background = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+        dot.style.boxShadow = `0 0 8px rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.9)`;
+      } else if (isActive) {
+        dot.style.background = "var(--cyan)";
+        dot.style.boxShadow = "0 0 6px rgba(24,212,255,0.65)";
+      } else {
+        dot.style.background = "rgba(255,255,255,0.20)";
+        dot.style.boxShadow = "none";
+      }
+    }
+  }
+}
+
 function renderMusicLiveOrbs(s) {
+  renderMusicShowLightsChips(s);
   const box = document.getElementById("musicLiveOrbs");
   if (!box) return;
-  const allLights = (s.lights && s.lights.length)
-    ? s.lights
-    : [
-        { id: "monitor_left", name: "Monitor Left", enabled: s.left?.enabled, available: s.left?.available, overridden: s.left?.overridden, rgb: s.left?.rgb || [0,0,0], brightness: s.left?.brightness || 0 },
-        { id: "monitor_right", name: "Monitor Right", enabled: s.right?.enabled, available: s.right?.available, overridden: s.right?.overridden, rgb: s.right?.rgb || [0,0,0], brightness: s.right?.brightness || 0 },
-        ...(s.room_lights || [])
-      ];
-  const roleLabelMap = Object.fromEntries(QUICK_DOT_ROLES);
+  const allLights = getMusicAllLights(s);
   // Only lights currently participating in the show (enabled, available in HA, not manually overridden)
   const activeLights = allLights.filter(l =>
     Boolean(l.enabled) && l.available !== false && !l.overridden
   );
-  const key = activeLights.map(l => l.id).join("|");
-  if (key !== musicLiveOrbsKey) {
-    box.innerHTML = "";
-    anim.liveDotTargets = {};
-    anim.liveDotSmooth = {};
-    if (!activeLights.length) {
-      box.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">No active lights in show</span>`;
-    } else {
-      for (const l of activeLights) {
-        const safeId = escapeHtml(l.id);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "music-lamp-dot-btn";
-        btn.id = `mlive_btn_${l.id}`;
-        btn.innerHTML = `<span id="mlive_orb_${safeId}" class="music-lamp-circle"></span>`;
-        btn.addEventListener("mouseenter", () => {
-          const tip = document.getElementById("lampDotTooltip");
-          if (tip && btn.dataset.tip) {
-            tip.textContent = btn.dataset.tip;
-            tip.classList.add("show");
-          }
-        });
-        btn.addEventListener("mouseleave", () => {
-          const tip = document.getElementById("lampDotTooltip");
-          if (tip) tip.classList.remove("show");
-        });
-        btn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          openLampDotPop(l.id);
-        });
-        box.appendChild(btn);
-      }
+  const activeIds = new Set(activeLights.map(l => l.id));
+
+  // Manage empty-state label
+  let emptyEl = box.querySelector(".music-dots-empty");
+  if (!activeLights.length) {
+    if (!emptyEl) {
+      emptyEl = document.createElement("span");
+      emptyEl.className = "music-dots-empty";
+      emptyEl.textContent = "No lights selected";
+      box.appendChild(emptyEl);
     }
-    musicLiveOrbsKey = key;
+  } else if (emptyEl) {
+    emptyEl.remove();
+  }
+
+  // Smoothly animate out dots for lights no longer active
+  for (const el of Array.from(box.querySelectorAll(".music-lamp-dot"))) {
+    const lid = el.getAttribute("data-light-id");
+    if (!lid || activeIds.has(lid)) continue;
+    if (!el.classList.contains("is-leaving")) {
+      el.classList.add("is-leaving");
+      delete anim.liveDotTargets[lid];
+      delete anim.liveDotSmooth[lid];
+      if (musicDotLeaveTimers[lid]) clearTimeout(musicDotLeaveTimers[lid]);
+      musicDotLeaveTimers[lid] = setTimeout(() => {
+        el.remove();
+        delete musicDotLeaveTimers[lid];
+      }, 240);
+    }
+  }
+
+  // Insert or revive dots in exact light order with spring enter animation
+  let prevNode = null;
+  for (const l of activeLights) {
+    const lid = l.id;
+    let wrap = document.getElementById(`mlive_dot_${lid}`);
+    if (wrap) {
+      if (musicDotLeaveTimers[lid]) {
+        clearTimeout(musicDotLeaveTimers[lid]);
+        delete musicDotLeaveTimers[lid];
+      }
+      wrap.classList.remove("is-leaving");
+      // Keep order synchronized without breaking transitions
+      const expectedNext = prevNode ? prevNode.nextSibling : box.firstChild;
+      if (wrap !== expectedNext) {
+        box.insertBefore(wrap, expectedNext);
+      }
+    } else {
+      const safeId = escapeHtml(lid);
+      wrap = document.createElement("span");
+      wrap.className = "music-lamp-dot is-entering";
+      wrap.id = `mlive_dot_${lid}`;
+      wrap.setAttribute("data-light-id", lid);
+      wrap.innerHTML = `<span id="mlive_orb_${safeId}" class="music-lamp-circle"></span>`;
+      const expectedNext = prevNode ? prevNode.nextSibling : box.firstChild;
+      box.insertBefore(wrap, expectedNext);
+      // Force layout reflow so the enter transition plays cleanly
+      void wrap.offsetWidth;
+      wrap.classList.remove("is-entering");
+    }
+    prevNode = wrap;
   }
 
   const musicStates = s.music_telemetry?.light_states || {};
   const isMusicMode = s.mode === "music";
 
   for (const l of activeLights) {
-    const btn = document.getElementById(`mlive_btn_${l.id}`);
     const orb = document.getElementById(`mlive_orb_${l.id}`);
     const mSt = musicStates[l.id];
 
-    // Prefer real-time Music Engine output in Music mode (also works live when lights sync is paused),
-    // otherwise reflect the fixture's actual current color & brightness.
     let rgb = l.rgb || [0, 0, 0];
     let bri = Number(l.brightness) || 0;
     if (isMusicMode && mSt) {
@@ -7082,14 +7403,6 @@ function renderMusicLiveOrbs(s) {
       }
     }
 
-    const pct = Math.round((bri / 255) * 100);
-    const roleId = s.music_settings?.lights?.[l.id]?.role || "wash";
-    const roleTxt = roleLabelMap[roleId] || roleId;
-    if (btn) {
-      const tipText = `${l.name} · ${roleTxt} · ${pct}%`;
-      btn.dataset.tip = tipText;
-      btn.title = tipText;
-    }
     anim.liveDotTargets[l.id] = {
       r: Number(rgb[0]) || 0,
       g: Number(rgb[1]) || 0,
@@ -7208,6 +7521,7 @@ function renderV32Extensions(s) {
         `Manual override active on: ${names.join(", ")}`;
     }
   }
+  updateSyncPausedBanner(s);
 
   // Per-lamp telemetry pills
   const telL = document.getElementById("tel_monitor_left");

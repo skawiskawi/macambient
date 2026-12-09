@@ -107,7 +107,13 @@ class _EntityLightWorker:
             if cmd is None:
                 continue
             t0 = time.perf_counter()
-            ok = await self._sender(cmd)
+            try:
+                ok = await self._sender(cmd)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Light command worker failed for %s", self.entity_id)
+                ok = False
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             if ok:
                 self.sent_count += 1
@@ -157,6 +163,10 @@ class HomeAssistantClient:
         self._workers: dict[str, _EntityLightWorker] = {}
         self._trigger_sub_id: int | None = None
         self._own_contexts: dict[str, float] = {}
+        self._own_user_id: str | None = None
+        self._inflight_counts: dict[str, int] = {}
+        self._inflight_done: dict[str, asyncio.Event] = {}
+        self._deferred_override_tasks: set[asyncio.Task[None]] = set()
         self._recent_commands: dict[str, tuple[float, LightCommand]] = {}
         self._recent_history: dict[str, deque[tuple[float, LightCommand]]] = {}
         self._entity_supports_transition: dict[str, bool] = {}
@@ -355,6 +365,12 @@ class HomeAssistantClient:
             await self._subscribe_entity_triggers()
 
     async def _stop_workers(self) -> None:
+        for task in list(self._deferred_override_tasks):
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+        self._deferred_override_tasks.clear()
         for worker in list(self._workers.values()):
             await worker.stop()
         self._workers.clear()
@@ -554,34 +570,140 @@ class HomeAssistantClient:
         return True
 
     @staticmethod
+    def _normalize_rgb_full_value(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
+        """Normalizes RGB to max(R, G, B) == 255 to match HA's hs/xy rgb_color reporting."""
+        r, g, b = int(rgb[0]), int(rgb[1]), int(rgb[2])
+        peak = max(r, g, b)
+        if peak <= 0:
+            return (0, 0, 0)
+        scale = 255.0 / float(peak)
+        return (
+            min(255, int(round(r * scale))),
+            min(255, int(round(g * scale))),
+            min(255, int(round(b * scale))),
+        )
+
+    @staticmethod
+    def _extract_reported_rgb(attrs: dict[str, Any]) -> tuple[int, int, int] | None:
+        rep_rgb = attrs.get("rgb_color")
+        if isinstance(rep_rgb, (list, tuple)) and len(rep_rgb) == 3:
+            try:
+                return (int(rep_rgb[0]), int(rep_rgb[1]), int(rep_rgb[2]))
+            except (TypeError, ValueError):
+                pass
+        rep_hs = attrs.get("hs_color")
+        if isinstance(rep_hs, (list, tuple)) and len(rep_hs) == 2:
+            try:
+                h = float(rep_hs[0]) % 360.0
+                s = max(0.0, min(100.0, float(rep_hs[1])))
+                r, g, b = colorsys.hsv_to_rgb(h / 360.0, s / 100.0, 1.0)
+                return (int(round(r * 255.0)), int(round(g * 255.0)), int(round(b * 255.0)))
+            except (TypeError, ValueError):
+                pass
+        return None
+
+    @staticmethod
+    def _visual_signature(state_obj: dict[str, Any] | None) -> tuple[Any, ...] | None:
+        if not isinstance(state_obj, dict):
+            return None
+        state_val = state_obj.get("state")
+        attrs_raw = state_obj.get("attributes")
+        attrs = attrs_raw if isinstance(attrs_raw, dict) else {}
+        bri = attrs.get("brightness")
+        rgb = attrs.get("rgb_color")
+        hs = attrs.get("hs_color")
+        kelvin = attrs.get("color_temp_kelvin")
+        return (
+            state_val,
+            int(bri) if isinstance(bri, (int, float)) else None,
+            (
+                tuple(int(x) for x in rgb)
+                if isinstance(rgb, (list, tuple)) and len(rgb) == 3
+                else None
+            ),
+            (
+                (round(float(hs[0]), 1), round(float(hs[1]), 1))
+                if isinstance(hs, (list, tuple)) and len(hs) == 2
+                else None
+            ),
+            int(kelvin) if isinstance(kelvin, (int, float)) else None,
+        )
+
+    @classmethod
+    def _brightness_matches_command(cls, cmd: LightCommand, attrs: dict[str, Any]) -> bool:
+        if cmd.on_off_only or cmd.hs_no_brightness or cmd.capability == "onoff":
+            return True
+        rep_bri = attrs.get("brightness")
+        if not isinstance(rep_bri, (int, float)):
+            return True
+        actual_bri = int(rep_bri)
+        # Tuya bulbs commonly clamp low brightness values (1..25) to ~10% (26)
+        if cmd.brightness <= 25 and actual_bri <= 38:
+            return True
+        return abs(actual_bri - cmd.brightness) <= 42
+
+    @classmethod
+    def _color_matches_command(cls, cmd: LightCommand, attrs: dict[str, Any]) -> bool:
+        if cmd.on_off_only or cmd.capability in ("onoff", "brightness"):
+            return True
+        if cmd.color_temp_kelvin is not None or cmd.capability == "color_temp":
+            rep_k = attrs.get("color_temp_kelvin")
+            if isinstance(rep_k, (int, float)):
+                target_k = (
+                    int(cmd.color_temp_kelvin)
+                    if cmd.color_temp_kelvin is not None
+                    else estimate_kelvin_from_rgb(cmd.rgb, cmd.min_kelvin, cmd.max_kelvin)
+                )
+                return abs(int(rep_k) - target_k) <= 500
+            return True
+
+        rep_rgb = cls._extract_reported_rgb(attrs)
+        if rep_rgb is None:
+            return True
+        raw_diff = max(abs(rep_rgb[i] - cmd.rgb[i]) for i in range(3))
+        if raw_diff <= 55:
+            return True
+        # Home Assistant normalizes rgb_color to V=100% (max channel = 255) in hs/xy color modes
+        norm_rep = cls._normalize_rgb_full_value(rep_rgb)
+        norm_cmd = cls._normalize_rgb_full_value(cmd.rgb)
+        norm_diff = max(abs(norm_rep[i] - norm_cmd[i]) for i in range(3))
+        return norm_diff <= 65
+
+    @classmethod
     def _state_matches_command(
-        cmd: LightCommand, actual_on: bool, attrs: dict[str, Any] | None
+        cls, cmd: LightCommand, actual_on: bool, attrs: dict[str, Any] | None
     ) -> bool:
         expected_on = not (cmd.turn_off or cmd.brightness <= 0)
         if actual_on != expected_on:
             return False
         if not actual_on or cmd.on_off_only or not isinstance(attrs, dict):
             return True
+        return cls._brightness_matches_command(cmd, attrs) and cls._color_matches_command(
+            cmd, attrs
+        )
 
-        if not cmd.hs_no_brightness:
-            rep_bri = attrs.get("brightness")
-            if isinstance(rep_bri, (int, float)) and abs(int(rep_bri) - cmd.brightness) > 36:
-                return False
-
-        rep_rgb = attrs.get("rgb_color")
-        if (
-            cmd.capability == "rgb"
-            and cmd.color_temp_kelvin is None
-            and isinstance(rep_rgb, (list, tuple))
-            and len(rep_rgb) == 3
-        ):
-            max_diff = max(abs(int(rep_rgb[i]) - cmd.rgb[i]) for i in range(3))
-            if max_diff > 55:
-                return False
-        return True
+    @classmethod
+    def _state_matches_split_history(
+        cls, cmds: Sequence[LightCommand], actual_on: bool, attrs: dict[str, Any] | None
+    ) -> bool:
+        """Matches Tuya Local split-DPS packets (brightness from cmd N + color from cmd N-1)."""
+        matching_power = [
+            c for c in cmds if (not (c.turn_off or c.brightness <= 0)) == actual_on
+        ]
+        if not matching_power:
+            return False
+        if not actual_on or not isinstance(attrs, dict):
+            return True
+        bri_ok = any(cls._brightness_matches_command(c, attrs) for c in matching_power)
+        col_ok = any(cls._color_matches_command(c, attrs) for c in matching_power)
+        return bri_ok and col_ok
 
     def _is_external_light_change(
-        self, entity_id: str, state_obj: dict[str, Any], now: float | None = None
+        self,
+        entity_id: str,
+        state_obj: dict[str, Any],
+        now: float | None = None,
+        from_state: dict[str, Any] | None = None,
     ) -> bool:
         """Distinguishes user-initiated HA/device changes from our own commands & Tuya echoes."""
         ts = time.monotonic() if now is None else now
@@ -594,8 +716,26 @@ class HomeAssistantClient:
 
         ctx = state_obj.get("context")
         ctx_id = ctx.get("id") if isinstance(ctx, dict) else None
+        ctx_parent_id = ctx.get("parent_id") if isinstance(ctx, dict) else None
+        ctx_user_id = ctx.get("user_id") if isinstance(ctx, dict) else None
+
+        # 1) Exact match against our own WS call_service context (or child context)
         if isinstance(ctx_id, str) and ctx_id in self._own_contexts:
             return False
+        if isinstance(ctx_parent_id, str) and ctx_parent_id in self._own_contexts:
+            return False
+
+        new_state = state_obj.get("state")
+        if new_state in (None, "unavailable", "unknown"):
+            return False
+
+        # 2) Ignore reconnection recovery (unavailable/unknown -> on/off) and no-op metadata updates
+        if isinstance(from_state, dict):
+            prev_state = from_state.get("state")
+            if prev_state in (None, "unavailable", "unknown"):
+                return False
+            if self._visual_signature(from_state) == self._visual_signature(state_obj):
+                return False
 
         hist = list(self._recent_history.get(entity_id, ()))
         if not hist:
@@ -604,30 +744,80 @@ class HomeAssistantClient:
                 return False
             hist = [recent]
 
-        new_state = state_obj.get("state")
-        if new_state in (None, "unavailable", "unknown"):
-            return False
-
         actual_on = new_state == "on"
         attrs_raw = state_obj.get("attributes")
         attrs = attrs_raw if isinstance(attrs_raw, dict) else None
 
-        # Match against any command sent in the recent Tuya Local echo window (3.5s)
-        recent_window = [(c_ts, c_cmd) for c_ts, c_cmd in hist if (ts - c_ts) <= 3.5]
-        for _c_ts, c_cmd in reversed(recent_window):
-            if self._state_matches_command(c_cmd, actual_on, attrs):
+        has_ha_actor = bool(
+            (isinstance(ctx_user_id, str) and ctx_user_id)
+            or (isinstance(ctx_parent_id, str) and ctx_parent_id)
+        )
+
+        # 3) Explicit HA actor (HA UI, Mobile App, Voice, Automation, Script, Scene)
+        if has_ha_actor:
+            # Safety net: if the same token user sent an identical command in the last 1.5s
+            # and the RPC result timed out before recording ctx_id, don't false-positive.
+            if isinstance(ctx_user_id, str) and ctx_user_id == self._own_user_id:
+                very_recent = [c_cmd for c_ts, c_cmd in hist if (ts - c_ts) <= 1.5]
+                if very_recent and any(
+                    self._state_matches_command(c_cmd, actual_on, attrs)
+                    for c_cmd in reversed(very_recent)
+                ):
+                    return False
+            return True
+
+        # 4) Device-originated push (user_id=None, parent_id=None):
+        #    Tuya Local / Zigbee async DPS feedback, polling heartbeats, or physical switch.
+        recent_cmds = [c_cmd for c_ts, c_cmd in hist if (ts - c_ts) <= 8.0]
+        if recent_cmds:
+            for c_cmd in reversed(recent_cmds):
+                if self._state_matches_command(c_cmd, actual_on, attrs):
+                    return False
+            if self._state_matches_split_history(recent_cmds, actual_on, attrs):
                 return False
 
-        latest_ts, latest_cmd = hist[-1]
-        if (ts - latest_ts) > 3.5:
-            # Periodic Tuya heartbeat matching our last sent state is NOT an external change
-            return not self._state_matches_command(latest_cmd, actual_on, attrs)
+            # Physical switch turned OFF while we only sent ON commands -> genuine manual override
+            if not actual_on:
+                return True
 
-        return True
+            # Light is STILL ON while we are actively streaming commands within the last 8.0s.
+            # Tuya Local frequently pushes intermediate transition, color-mode, and quantized
+            # DPS telemetry frames with user_id=None; treat those as device feedback, not override.
+            has_recent_on = any(not (c.turn_off or c.brightness <= 0) for c in recent_cmds)
+            return not has_recent_on
+
+        # 5) Settled state (> 8.0s since last command): periodic heartbeat matching our last
+        #    command is ignored; genuine divergence (e.g. physical dimmer / Tuya app) triggers.
+        _latest_ts, latest_cmd = hist[-1]
+        return not self._state_matches_command(latest_cmd, actual_on, attrs)
+
+    async def _verify_external_change_after_inflight(
+        self,
+        entity_id: str,
+        state_obj: dict[str, Any],
+        from_state: dict[str, Any] | None,
+        event_ts: float,
+    ) -> None:
+        """Waits for any in-flight call_service on entity_id so its context.id is recorded first."""
+        done_evt = self._inflight_done.get(entity_id)
+        if done_evt is not None and self._inflight_counts.get(entity_id, 0) > 0:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(1.5):
+                    await done_evt.wait()
+        if (
+            entity_id in self._managed_lights
+            and self.on_external_light_change is not None
+            and self._is_external_light_change(
+                entity_id, state_obj, now=event_ts, from_state=from_state
+            )
+        ):
+            await self.on_external_light_change(entity_id, state_obj)
 
     async def _handle_message(self, msg: dict[str, Any]) -> None:
         msg_type = msg.get("type")
         if msg_type == "result":
+            # Record context.id synchronously BEFORE yielding to avoid event/result race
+            self._record_response_context(msg)
             msg_id = msg.get("id")
             if isinstance(msg_id, int):
                 fut = self._pending.pop(msg_id, None)
@@ -649,11 +839,21 @@ class HomeAssistantClient:
 
         entity_id = trigger.get("entity_id")
         to_state = trigger.get("to_state")
+        from_state = trigger.get("from_state")
         if isinstance(entity_id, str) and isinstance(to_state, dict):
-            await self._dispatch_entity_state(entity_id, to_state, is_initial=False)
+            await self._dispatch_entity_state(
+                entity_id,
+                to_state,
+                from_state=from_state if isinstance(from_state, dict) else None,
+                is_initial=False,
+            )
 
     async def _dispatch_entity_state(
-        self, entity_id: str, state_obj: dict[str, Any], is_initial: bool = False
+        self,
+        entity_id: str,
+        state_obj: dict[str, Any],
+        is_initial: bool = False,
+        from_state: dict[str, Any] | None = None,
     ) -> None:
         recovered = self._update_entity_availability(entity_id, state_obj)
         self._cache_entity_features(entity_id, state_obj)
@@ -676,17 +876,22 @@ class HomeAssistantClient:
             return
 
         if self.sync_switch and entity_id == self.sync_switch and self.on_remote_toggle:
-            if state_val in ("on", "off"):
+            if not is_initial and state_val in ("on", "off"):
                 await self.on_remote_toggle(state_val == "on")
             return
 
         if self.mode_select and entity_id == self.mode_select and self.on_remote_mode:
-            if isinstance(state_val, str) and state_val in (
-                "ambient",
-                "bias",
-                "music",
-                "accent",
-                "scenes",
+            if (
+                not is_initial
+                and isinstance(state_val, str)
+                and state_val
+                in (
+                    "ambient",
+                    "bias",
+                    "music",
+                    "accent",
+                    "scenes",
+                )
             ):
                 await self.on_remote_mode(state_val)
             return
@@ -695,6 +900,7 @@ class HomeAssistantClient:
             self.preset_select
             and entity_id == self.preset_select
             and self.on_remote_preset
+            and not is_initial
             and isinstance(state_val, str)
         ):
             await self.on_remote_preset(state_val)
@@ -704,9 +910,26 @@ class HomeAssistantClient:
             not is_initial
             and entity_id in self._managed_lights
             and self.on_external_light_change is not None
-            and self._is_external_light_change(entity_id, state_obj)
         ):
-            await self.on_external_light_change(entity_id, state_obj)
+            ctx = state_obj.get("context")
+            ctx_id = ctx.get("id") if isinstance(ctx, dict) else None
+            if (
+                self._inflight_counts.get(entity_id, 0) > 0
+                and not (isinstance(ctx_id, str) and ctx_id in self._own_contexts)
+            ):
+                event_ts = time.monotonic()
+                task = asyncio.create_task(
+                    self._verify_external_change_after_inflight(
+                        entity_id, state_obj, from_state, event_ts
+                    ),
+                    name=f"ha_verify_override_{entity_id}",
+                )
+                self._deferred_override_tasks.add(task)
+                task.add_done_callback(self._deferred_override_tasks.discard)
+                return
+
+            if self._is_external_light_change(entity_id, state_obj, from_state=from_state):
+                await self.on_external_light_change(entity_id, state_obj)
 
     async def _send_raw(self, payload: dict[str, Any]) -> bool:
         ws = self._ws
@@ -753,9 +976,14 @@ class HomeAssistantClient:
         if not isinstance(result_obj, dict):
             return
         ctx = result_obj.get("context")
-        ctx_id = ctx.get("id") if isinstance(ctx, dict) else None
+        if not isinstance(ctx, dict):
+            return
+        ctx_id = ctx.get("id")
         if isinstance(ctx_id, str) and ctx_id:
-            self._own_contexts[ctx_id] = time.monotonic() + 30.0
+            self._own_contexts[ctx_id] = time.monotonic() + 60.0
+        ctx_user_id = ctx.get("user_id")
+        if isinstance(ctx_user_id, str) and ctx_user_id:
+            self._own_user_id = ctx_user_id
 
     async def call_service_wait(
         self,
@@ -871,50 +1099,63 @@ class HomeAssistantClient:
             return False
         now_ts = time.monotonic()
         self._recent_commands[cmd.entity_id] = (now_ts, cmd)
-        hist = self._recent_history.setdefault(cmd.entity_id, deque(maxlen=12))
+        hist = self._recent_history.setdefault(cmd.entity_id, deque(maxlen=64))
         hist.append((now_ts, cmd))
 
-        supports_trans = self._entity_supports_transition.get(cmd.entity_id, True)
-        if cmd.turn_off or cmd.brightness <= 0:
-            data: dict[str, Any] = {"entity_id": cmd.entity_id}
-            if (
-                cmd.transition > 0
-                and cmd.capability != "onoff"
-                and not cmd.on_off_only
-                and supports_trans
-            ):
-                data["transition"] = cmd.transition
-            return await self.call_service_wait("light", "turn_off", data, max_wait=2.0)
+        self._inflight_counts[cmd.entity_id] = self._inflight_counts.get(cmd.entity_id, 0) + 1
+        done_evt = self._inflight_done.get(cmd.entity_id)
+        if done_evt is None:
+            done_evt = asyncio.Event()
+            self._inflight_done[cmd.entity_id] = done_evt
+        done_evt.clear()
 
-        data = {"entity_id": cmd.entity_id}
-        if cmd.on_off_only:
-            return await self.call_service_wait("light", "turn_on", data, max_wait=2.0)
-        if cmd.capability != "onoff":
-            data["brightness"] = max(1, min(255, cmd.brightness))
-            if cmd.transition > 0 and supports_trans:
-                data["transition"] = cmd.transition
+        try:
+            supports_trans = self._entity_supports_transition.get(cmd.entity_id, True)
+            if cmd.turn_off or cmd.brightness <= 0:
+                data: dict[str, Any] = {"entity_id": cmd.entity_id}
+                if (
+                    cmd.transition > 0
+                    and cmd.capability != "onoff"
+                    and not cmd.on_off_only
+                    and supports_trans
+                ):
+                    data["transition"] = cmd.transition
+                return await self.call_service_wait("light", "turn_off", data, max_wait=2.0)
 
-        if cmd.capability == "rgb":
-            if cmd.color_temp_kelvin is not None:
-                clamped_k = max(cmd.min_kelvin, min(cmd.max_kelvin, int(cmd.color_temp_kelvin)))
-                data["color_temp_kelvin"] = clamped_k
-            elif cmd.hs_no_brightness:
-                hue, sat, _ = colorsys.rgb_to_hsv(
-                    cmd.rgb[0] / 255.0, cmd.rgb[1] / 255.0, cmd.rgb[2] / 255.0
+            data = {"entity_id": cmd.entity_id}
+            if cmd.on_off_only:
+                return await self.call_service_wait("light", "turn_on", data, max_wait=2.0)
+            if cmd.capability != "onoff":
+                data["brightness"] = max(1, min(255, cmd.brightness))
+                if cmd.transition > 0 and supports_trans:
+                    data["transition"] = cmd.transition
+
+            if cmd.capability == "rgb":
+                if cmd.color_temp_kelvin is not None:
+                    clamped_k = max(cmd.min_kelvin, min(cmd.max_kelvin, int(cmd.color_temp_kelvin)))
+                    data["color_temp_kelvin"] = clamped_k
+                elif cmd.hs_no_brightness:
+                    hue, sat, _ = colorsys.rgb_to_hsv(
+                        cmd.rgb[0] / 255.0, cmd.rgb[1] / 255.0, cmd.rgb[2] / 255.0
+                    )
+                    data.pop("brightness", None)
+                    data["hs_color"] = [round(hue * 360.0, 1), round(sat * 100.0, 1)]
+                else:
+                    data["rgb_color"] = [cmd.rgb[0], cmd.rgb[1], cmd.rgb[2]]
+            elif cmd.capability == "color_temp":
+                kelvin = (
+                    int(cmd.color_temp_kelvin)
+                    if cmd.color_temp_kelvin is not None
+                    else estimate_kelvin_from_rgb(cmd.rgb, cmd.min_kelvin, cmd.max_kelvin)
                 )
-                data.pop("brightness", None)
-                data["hs_color"] = [round(hue * 360.0, 1), round(sat * 100.0, 1)]
-            else:
-                data["rgb_color"] = [cmd.rgb[0], cmd.rgb[1], cmd.rgb[2]]
-        elif cmd.capability == "color_temp":
-            kelvin = (
-                int(cmd.color_temp_kelvin)
-                if cmd.color_temp_kelvin is not None
-                else estimate_kelvin_from_rgb(cmd.rgb, cmd.min_kelvin, cmd.max_kelvin)
-            )
-            data["color_temp_kelvin"] = max(cmd.min_kelvin, min(cmd.max_kelvin, kelvin))
+                data["color_temp_kelvin"] = max(cmd.min_kelvin, min(cmd.max_kelvin, kelvin))
 
-        return await self.call_service_wait("light", "turn_on", data, max_wait=2.0)
+            return await self.call_service_wait("light", "turn_on", data, max_wait=2.0)
+        finally:
+            remaining = max(0, self._inflight_counts.get(cmd.entity_id, 1) - 1)
+            self._inflight_counts[cmd.entity_id] = remaining
+            if remaining == 0:
+                done_evt.set()
 
     async def set_sync_switch(self, enabled: bool) -> None:
         if not self.sync_switch or not self.connected:
