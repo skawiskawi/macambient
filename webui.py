@@ -105,6 +105,7 @@ class ControllerProtocol(Protocol):
     async def discover_ha_lights(self) -> dict[str, Any]: ...
     async def import_ha_lights(self, items: Sequence[Any]) -> list[dict[str, Any]]: ...
     async def delete_light(self, light_id: str) -> bool: ...
+    async def update_app_settings(self, patch: dict[str, Any]) -> dict[str, Any]: ...
     def update_settings(self, settings: dict[str, Any]) -> None: ...
     def apply_preset(self, name: str) -> None: ...
     def clear_manual_override(self, light_id: str | None = None) -> None: ...
@@ -136,6 +137,7 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     @app.get("/accent", response_class=HTMLResponse)
     @app.get("/scenes", response_class=HTMLResponse)
     @app.get("/room", response_class=HTMLResponse)
+    @app.get("/settings", response_class=HTMLResponse)
     async def index() -> HTMLResponse:
         content = (
             html_file.read_text(encoding="utf-8") if html_file.exists() else _FALLBACK_HTML
@@ -397,6 +399,10 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                     del_id = str(msg.get("id", "")).strip()
                     if del_id:
                         await controller.delete_light(del_id)
+                elif action == "update_app_settings":
+                    patch = msg.get("patch")
+                    if isinstance(patch, dict):
+                        await controller.update_app_settings(patch)
                 elif action == "update_settings":
                     settings = msg.get("settings")
                     if isinstance(settings, dict):

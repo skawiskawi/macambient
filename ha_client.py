@@ -152,6 +152,7 @@ class HomeAssistantClient:
         self._ws: ClientConnection | None = None
         self._send_lock = asyncio.Lock()
         self._stop_event = asyncio.Event()
+        self._reconnect_now = asyncio.Event()
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
         self._workers: dict[str, _EntityLightWorker] = {}
         self._trigger_sub_id: int | None = None
@@ -254,13 +255,33 @@ class HomeAssistantClient:
 
             if self._stop_event.is_set():
                 break
+            if self._reconnect_now.is_set():
+                self._reconnect_now.clear()
+                attempt = 0
+                continue
             attempt += 1
             base_delay = min(30.0, 1.0 * (2 ** min(attempt - 1, 5)))
             delay = base_delay * _JITTER_RNG.uniform(0.8, 1.2)
             logger.debug("Reconnecting to HA in %.2fs (attempt %d)", delay, attempt)
-            with contextlib.suppress(TimeoutError):
-                async with asyncio.timeout(delay):
-                    await self._stop_event.wait()
+            stop_wait = asyncio.create_task(self._stop_event.wait())
+            reconn_wait = asyncio.create_task(self._reconnect_now.wait())
+            try:
+                done, pending = await asyncio.wait(
+                    {stop_wait, reconn_wait},
+                    timeout=delay,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                for task in pending:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
+                if reconn_wait in done:
+                    self._reconnect_now.clear()
+                    attempt = 0
+            except asyncio.CancelledError:
+                stop_wait.cancel()
+                reconn_wait.cancel()
+                raise
 
         await self._stop_workers()
 
@@ -286,6 +307,52 @@ class HomeAssistantClient:
         if self._ws is not None:
             with contextlib.suppress(WebSocketException, OSError):
                 await self._ws.close()
+
+    async def reconfigure(
+        self,
+        *,
+        url: str | None = None,
+        token: str | None = None,
+        sync_switch: str | None = None,
+        mode_select: str | None = None,
+        preset_select: str | None = None,
+        update_helpers: bool = False,
+        force_reconnect: bool = False,
+    ) -> None:
+        """Updates HA connection parameters and reconnects immediately if needed."""
+        need_reconnect = force_reconnect
+        if url is not None:
+            new_ws_url = self._build_ws_url(url)
+            if new_ws_url != self.ws_url:
+                self.ws_url = new_ws_url
+                need_reconnect = True
+        if token is not None and token != self.token:
+            self.token = token
+            need_reconnect = True
+
+        helpers_changed = False
+        if update_helpers:
+            new_sync = sync_switch or None
+            new_mode = mode_select or None
+            new_preset = preset_select or None
+            if (
+                new_sync != self.sync_switch
+                or new_mode != self.mode_select
+                or new_preset != self.preset_select
+            ):
+                self.sync_switch = new_sync
+                self.mode_select = new_mode
+                self.preset_select = new_preset
+                helpers_changed = True
+
+        if need_reconnect:
+            self.last_error = None
+            self._reconnect_now.set()
+            if self._ws is not None:
+                with contextlib.suppress(WebSocketException, OSError):
+                    await self._ws.close()
+        elif helpers_changed and self.connected:
+            await self._subscribe_entity_triggers()
 
     async def _stop_workers(self) -> None:
         for worker in list(self._workers.values()):

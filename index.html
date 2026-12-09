@@ -150,8 +150,57 @@
     gap: 16px;
   }
 
-  .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
-  .brand-mark { display: flex; align-items: center; gap: 10px; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; gap: 8px; }
+  .brand-mark { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-gear-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.055);
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background var(--transition), border-color var(--transition), color var(--transition), transform 220ms ease, box-shadow var(--transition);
+  }
+  .brand-gear-btn svg {
+    width: 16px;
+    height: 16px;
+    transition: transform 280ms ease;
+  }
+  .brand-gear-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: var(--border-strong);
+    color: #ffffff;
+  }
+  .brand-gear-btn:hover svg { transform: rotate(35deg); }
+  .brand-gear-btn.active {
+    background: linear-gradient(135deg, rgba(24, 212, 255, 0.24), rgba(209, 75, 255, 0.28));
+    border-color: rgba(255, 255, 255, 0.34);
+    color: #ffffff;
+    box-shadow: 0 0 18px rgba(24, 212, 255, 0.24);
+  }
+  .settings-text-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .settings-text-input:focus { border-color: var(--cyan); }
+  .token-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .token-input-wrap .settings-text-input { flex: 1; font-family: var(--font-mono); font-size: 12px; }
 
   .logo-badge {
     width: 30px;
@@ -2086,6 +2135,12 @@
         </div>
         <span class="brand-name">MacAmbient</span>
       </div>
+      <button id="nav-settings" type="button" class="brand-gear-btn" onclick="navigate('settings')" title="Settings" aria-label="Open Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
     </div>
 
     <div class="search-box" id="searchBoxWrap">
@@ -3290,6 +3345,141 @@
       </div>
     </section>
 
+    <!-- ==========================================
+         PAGE: SETTINGS (HOME ASSISTANT, TOKEN, NIGHT CAP, WEBUI)
+         ========================================== -->
+    <section id="page-settings" class="page-view" aria-label="Application Settings">
+      <div class="glass-card deck-card">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Home Assistant Connection</h3>
+          </div>
+          <div class="btn-cluster">
+            <span id="cfgHaConnPill" class="pill warn">DISCONNECTED</span>
+            <span id="cfgTokenPill" class="pill cyan num">Token: Not set</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <div class="field-head"><span>Home Assistant URL</span></div>
+            <input id="cfg_ha_url" class="settings-text-input num" type="url" autocomplete="off" placeholder="http://homeassistant.local:8123">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>Long-Lived Access Token (stored in .env)</span></div>
+            <div class="token-input-wrap">
+              <input id="cfg_ha_token" class="settings-text-input" type="password" autocomplete="new-password" placeholder="Paste new token to update...">
+              <button id="cfgTokenVisBtn" type="button" class="btn btn-sm" onclick="toggleHaTokenVisibility()" title="Show or hide token">Show</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <div class="field-head"><span>Sync Switch Entity (optional)</span></div>
+            <input id="cfg_ha_sync_switch" class="settings-text-input num" type="text" autocomplete="off" placeholder="input_boolean.mac_ambient_sync">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>Mode Select Entity (optional)</span></div>
+            <input id="cfg_ha_mode_select" class="settings-text-input num" type="text" autocomplete="off" placeholder="input_select.ambient_mode">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>Preset Select Entity (optional)</span></div>
+            <input id="cfg_ha_preset_select" class="settings-text-input num" type="text" autocomplete="off" placeholder="input_select.ambient_preset">
+          </div>
+        </div>
+
+        <div class="field" style="max-width:360px;">
+          <div class="field-head"><span>Default HA Transition (seconds)</span><span id="v_cfg_ha_transition" class="field-val">0.15s</span></div>
+          <input id="cfg_ha_transition" type="range" min="0" max="2.0" step="0.05" value="0.15" oninput="document.getElementById('v_cfg_ha_transition').textContent=parseFloat(this.value).toFixed(2)+'s'">
+        </div>
+
+        <div class="btn-cluster">
+          <button type="button" class="btn btn-sm btn-cta" onclick="saveHomeAssistantSettings(true)">Save & Reconnect</button>
+          <button type="button" class="btn btn-sm" onclick="saveHomeAssistantSettings(false)">Save Connection</button>
+          <button id="cfgClearTokenBtn" type="button" class="btn btn-sm btn-danger" onclick="clearHaTokenSetting()">Clear Token</button>
+        </div>
+      </div>
+
+      <div class="glass-card deck-card">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Behavior & Manual Override</h3>
+          </div>
+        </div>
+        <div class="check-row">
+          <label class="check-pill">
+            <input id="cfg_autostart" type="checkbox">
+            Auto-start sync on app launch
+          </label>
+          <label class="check-pill">
+            <input id="cfg_restore_on_stop" type="checkbox" checked>
+            Restore lights when stopping sync
+          </label>
+          <label class="check-pill">
+            <input id="cfg_hotkeys_enabled" type="checkbox" checked>
+            Enable global macOS hotkeys
+          </label>
+          <label class="check-pill">
+            <input id="cfg_manual_override_enabled" type="checkbox" checked>
+            Smart Manual Override detection
+          </label>
+        </div>
+        <div class="field" style="max-width:360px;">
+          <div class="field-head"><span>Manual Override Timeout (minutes)</span><span id="v_cfg_override_min" class="field-val">30 min</span></div>
+          <input id="cfg_override_min" type="range" min="1" max="180" step="1" value="30" oninput="document.getElementById('v_cfg_override_min').textContent=this.value+' min'">
+        </div>
+      </div>
+
+      <div class="glass-card deck-card">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Night Brightness Cap</h3>
+          </div>
+          <label class="check-pill">
+            <input id="cfg_nc_enabled" type="checkbox" checked>
+            Night Cap Enabled
+          </label>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <div class="field-head"><span>Start Hour (0–23)</span></div>
+            <input id="cfg_nc_start" class="settings-text-input num" type="number" min="0" max="23" value="23">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>End Hour (0–23)</span></div>
+            <input id="cfg_nc_end" class="settings-text-input num" type="number" min="0" max="23" value="6">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>Max Night Brightness</span><span id="v_cfg_nc_bri" class="field-val">120</span></div>
+            <input id="cfg_nc_bri" type="range" min="10" max="255" step="5" value="120" oninput="document.getElementById('v_cfg_nc_bri').textContent=this.value">
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card deck-card">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Web Interface</h3>
+          </div>
+          <span class="pill num">Applies after restart</span>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <div class="field-head"><span>Bind Host</span></div>
+            <input id="cfg_webui_host" class="settings-text-input num" type="text" autocomplete="off" placeholder="127.0.0.1">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>Port</span></div>
+            <input id="cfg_webui_port" class="settings-text-input num" type="number" min="1024" max="65535" value="8765">
+          </div>
+        </div>
+        <div class="btn-cluster">
+          <button type="button" class="btn btn-sm btn-cta" onclick="saveGeneralAppSettings()">Save Preferences</button>
+        </div>
+      </div>
+    </section>
+
     <footer class="footer-strip">
       <span id="msg">Ready</span>
       <span id="entities" class="num">light.desk_left · light.desk_right</span>
@@ -3356,6 +3546,10 @@ const PAGE_META = {
   calibration: {
     title: "LED Calibration",
     subtitle: "RGB white balance and test patterns"
+  },
+  settings: {
+    title: "Settings",
+    subtitle: "Home Assistant token, connection, night cap, and app preferences"
   }
 };
 
@@ -3456,6 +3650,7 @@ let lastMusicSettingsRev = 0;
 let recentSearchTimer = null;
 let editingCustomPaletteId = null;
 let lightsHubBuiltKey = null;
+let appSettingsSynced = false;
 let haImportCache = [];
 let haImportSelected = new Set();
 let haImportRoles = {};
@@ -3585,6 +3780,10 @@ function navigate(page, pushHash = true) {
   }
   if (page === "scenes") {
     scenesSynced = false;
+  }
+  if (page === "settings") {
+    appSettingsSynced = false;
+    if (lastState) renderAppSettings(lastState);
   }
   if (page === "music" && liveBackendConnected) {
     sendCommand({ action: "refresh_cover_art" });
@@ -4845,6 +5044,7 @@ function renderState(s) {
   renderMusicState(s);
   renderAccentState(s);
   renderV32Extensions(s);
+  renderAppSettings(s);
 
   if (!initialized && s.settings) {
     syncInputs(s.settings);
@@ -4999,6 +5199,140 @@ function setMode(mode) {
 function applyPreset(name) {
   sendCommand({ action: "preset", name });
   initialized = false;
+}
+
+function toggleHaTokenVisibility() {
+  const inp = document.getElementById("cfg_ha_token");
+  const btn = document.getElementById("cfgTokenVisBtn");
+  if (!inp || !btn) return;
+  const showing = inp.type === "text";
+  inp.type = showing ? "password" : "text";
+  btn.textContent = showing ? "Show" : "Hide";
+}
+
+function renderAppSettings(s) {
+  const cfg = s.app_settings;
+  if (!cfg) return;
+
+  const connPill = document.getElementById("cfgHaConnPill");
+  if (connPill) {
+    connPill.textContent = s.ha_connected ? "CONNECTED" : "DISCONNECTED";
+    connPill.className = "pill " + (s.ha_connected ? "ok" : "err");
+  }
+  const tokPill = document.getElementById("cfgTokenPill");
+  if (tokPill) {
+    tokPill.textContent = cfg.ha_token_configured
+      ? `Token: ${cfg.ha_token_hint || "Configured"}`
+      : "Token: Not set";
+    tokPill.className = "pill num " + (cfg.ha_token_configured ? "ok" : "warn");
+  }
+  const tokInp = document.getElementById("cfg_ha_token");
+  if (tokInp && document.activeElement !== tokInp) {
+    tokInp.placeholder = cfg.ha_token_configured
+      ? `Configured (${cfg.ha_token_hint || "saved in .env"}) — paste new token to replace`
+      : "Paste your Home Assistant Long-Lived Access Token";
+  }
+  const clrBtn = document.getElementById("cfgClearTokenBtn");
+  if (clrBtn) clrBtn.disabled = !cfg.ha_token_configured;
+
+  if (appSettingsSynced) return;
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && document.activeElement !== el) el.value = v;
+  };
+  const setChk = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && document.activeElement !== el) el.checked = Boolean(v);
+  };
+
+  setVal("cfg_ha_url", cfg.ha_url || "http://localhost:8123");
+  setVal("cfg_ha_sync_switch", cfg.ha_sync_switch || "");
+  setVal("cfg_ha_mode_select", cfg.ha_mode_select || "");
+  setVal("cfg_ha_preset_select", cfg.ha_preset_select || "");
+  const trans = Number(cfg.ha_transition ?? 0.15);
+  setVal("cfg_ha_transition", trans);
+  const transLbl = document.getElementById("v_cfg_ha_transition");
+  if (transLbl) transLbl.textContent = `${trans.toFixed(2)}s`;
+
+  setChk("cfg_autostart", cfg.autostart);
+  setChk("cfg_restore_on_stop", cfg.restore_on_stop);
+  setChk("cfg_hotkeys_enabled", cfg.hotkeys_enabled);
+  setChk("cfg_manual_override_enabled", cfg.manual_override_enabled);
+  const ovMin = Math.max(1, Math.min(180, Math.round((Number(cfg.manual_override_timeout_sec) || 1800) / 60)));
+  setVal("cfg_override_min", ovMin);
+  const ovLbl = document.getElementById("v_cfg_override_min");
+  if (ovLbl) ovLbl.textContent = `${ovMin} min`;
+
+  setChk("cfg_nc_enabled", cfg.night_cap_enabled);
+  setVal("cfg_nc_start", cfg.night_cap_start_hour ?? 23);
+  setVal("cfg_nc_end", cfg.night_cap_end_hour ?? 6);
+  const ncBri = cfg.night_cap_max_brightness ?? 120;
+  setVal("cfg_nc_bri", ncBri);
+  const ncLbl = document.getElementById("v_cfg_nc_bri");
+  if (ncLbl) ncLbl.textContent = String(ncBri);
+
+  setVal("cfg_webui_host", cfg.webui_host || "127.0.0.1");
+  setVal("cfg_webui_port", cfg.webui_port || 8765);
+
+  appSettingsSynced = true;
+}
+
+function saveHomeAssistantSettings(reconnect) {
+  const url = (document.getElementById("cfg_ha_url")?.value || "").trim();
+  const tokEl = document.getElementById("cfg_ha_token");
+  const token = (tokEl?.value || "").trim();
+  const patch = {
+    ha_url: url,
+    ha_sync_switch: (document.getElementById("cfg_ha_sync_switch")?.value || "").trim(),
+    ha_mode_select: (document.getElementById("cfg_ha_mode_select")?.value || "").trim(),
+    ha_preset_select: (document.getElementById("cfg_ha_preset_select")?.value || "").trim(),
+    ha_transition: parseFloat(document.getElementById("cfg_ha_transition")?.value || "0.15"),
+    reconnect_ha: Boolean(reconnect)
+  };
+  if (token) patch.ha_token = token;
+  sendCommand({ action: "update_app_settings", patch });
+  if (tokEl) tokEl.value = "";
+  appSettingsSynced = false;
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = reconnect ? "Saved Home Assistant settings — reconnecting..." : "Saved Home Assistant settings";
+    setTimeout(() => { msg.textContent = "Ready"; }, 2800);
+  }
+}
+
+function clearHaTokenSetting() {
+  sendCommand({ action: "update_app_settings", patch: { clear_ha_token: true, reconnect_ha: true } });
+  const tokEl = document.getElementById("cfg_ha_token");
+  if (tokEl) tokEl.value = "";
+  appSettingsSynced = false;
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = "Home Assistant token cleared from .env";
+    setTimeout(() => { msg.textContent = "Ready"; }, 2600);
+  }
+}
+
+function saveGeneralAppSettings() {
+  const patch = {
+    autostart: Boolean(document.getElementById("cfg_autostart")?.checked),
+    restore_on_stop: Boolean(document.getElementById("cfg_restore_on_stop")?.checked),
+    hotkeys_enabled: Boolean(document.getElementById("cfg_hotkeys_enabled")?.checked),
+    manual_override_enabled: Boolean(document.getElementById("cfg_manual_override_enabled")?.checked),
+    manual_override_timeout_sec: (parseInt(document.getElementById("cfg_override_min")?.value || "30", 10) || 30) * 60,
+    night_cap_enabled: Boolean(document.getElementById("cfg_nc_enabled")?.checked),
+    night_cap_start_hour: parseInt(document.getElementById("cfg_nc_start")?.value || "23", 10),
+    night_cap_end_hour: parseInt(document.getElementById("cfg_nc_end")?.value || "6", 10),
+    night_cap_max_brightness: parseInt(document.getElementById("cfg_nc_bri")?.value || "120", 10),
+    webui_host: (document.getElementById("cfg_webui_host")?.value || "127.0.0.1").trim(),
+    webui_port: parseInt(document.getElementById("cfg_webui_port")?.value || "8765", 10)
+  };
+  sendCommand({ action: "update_app_settings", patch });
+  appSettingsSynced = false;
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = "Preferences saved";
+    setTimeout(() => { msg.textContent = "Ready"; }, 2500);
+  }
 }
 
 function saveConfig() {

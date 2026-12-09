@@ -97,6 +97,42 @@ def load_ha_token(env_path: Path = ENV_PATH) -> str:
     return str(os.environ.get("HA_TOKEN") or "")
 
 
+def save_ha_token(token: str, env_path: Path = ENV_PATH) -> None:
+    """Atomically persists HA_TOKEN to .env with 0600 permissions, preserving other keys."""
+    clean = token.strip().replace("\r", "").replace("\n", "")
+    lines: list[str] = []
+    if env_path.exists():
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+
+    new_lines: list[str] = []
+    replaced = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("HA_TOKEN=") or stripped.startswith("export HA_TOKEN="):
+            if clean and not replaced:
+                new_lines.append(f"HA_TOKEN={clean}")
+                replaced = True
+            continue
+        new_lines.append(line)
+
+    if clean and not replaced:
+        new_lines.append(f"HA_TOKEN={clean}")
+
+    content = ("\n".join(new_lines) + "\n") if new_lines else ""
+    tmp_path = env_path.with_name(f".env.{secrets.token_hex(4)}.tmp")
+    tmp_path.write_text(content, encoding="utf-8")
+    with contextlib.suppress(OSError):
+        os.chmod(tmp_path, 0o600)
+    os.replace(tmp_path, env_path)
+    with contextlib.suppress(OSError):
+        os.chmod(env_path, 0o600)
+
+    if clean:
+        os.environ["HA_TOKEN"] = clean
+    else:
+        os.environ.pop("HA_TOKEN", None)
+
+
 def build_dual_dot_nsimage(
     left_rgb: tuple[int, int, int],
     right_rgb: tuple[int, int, int],
@@ -158,6 +194,7 @@ class NoSignalUvicornServer(uvicorn.Server):
 class AmbientController:
     def __init__(self, config_path: Path, token: str | None = None) -> None:
         self.config_path = config_path
+        self.env_path = ENV_PATH
         self.app_cfg: AppConfig = load_config(config_path)
 
         apply_spatial_layout(
@@ -1353,6 +1390,123 @@ class AmbientController:
         else:
             coro.close()
 
+    def _masked_token_hint(self) -> str:
+        tok = self.ha.token.strip()
+        if not tok:
+            return ""
+        if len(tok) >= 8:
+            return f"••••{tok[-4:]}"
+        return "••••"
+
+    async def update_app_settings(self, patch: dict[str, Any]) -> dict[str, Any]:
+        ha_cfg = self.app_cfg.home_assistant
+        nc_cfg = self.app_cfg.color.night_cap
+        ui_cfg = self.app_cfg.webui
+
+        new_url: str | None = None
+        new_token: str | None = None
+        helpers_updated = False
+        force_reconnect = bool(patch.get("reconnect_ha", False))
+        restart_required = False
+
+        if "ha_url" in patch and isinstance(patch["ha_url"], str):
+            raw_url = patch["ha_url"].strip()
+            if raw_url:
+                if not raw_url.startswith(("http://", "https://", "ws://", "wss://")):
+                    raw_url = "http://" + raw_url
+                ha_cfg.url = raw_url
+                new_url = raw_url
+
+        if patch.get("clear_ha_token") is True:
+            save_ha_token("", self.env_path)
+            new_token = ""
+        elif "ha_token" in patch and isinstance(patch["ha_token"], str):
+            raw_tok = patch["ha_token"].strip()
+            if raw_tok:
+                save_ha_token(raw_tok, self.env_path)
+                new_token = raw_tok
+
+        for patch_key, attr in (
+            ("ha_sync_switch", "sync_switch"),
+            ("ha_mode_select", "mode_select"),
+            ("ha_preset_select", "preset_select"),
+        ):
+            if patch_key in patch:
+                val = str(patch[patch_key] or "").strip() or None
+                setattr(ha_cfg, attr, val)
+                helpers_updated = True
+
+        if "ha_transition" in patch and patch["ha_transition"] is not None:
+            ha_cfg.transition = round(max(0.0, min(5.0, float(patch["ha_transition"]))), 2)
+        if "restore_on_stop" in patch:
+            ha_cfg.restore_on_stop = bool(patch["restore_on_stop"])
+        if "manual_override_enabled" in patch:
+            ha_cfg.manual_override_enabled = bool(patch["manual_override_enabled"])
+            if not ha_cfg.manual_override_enabled:
+                self._manual_overrides.clear()
+        if (
+            "manual_override_timeout_sec" in patch
+            and patch["manual_override_timeout_sec"] is not None
+        ):
+            ha_cfg.manual_override_timeout_sec = round(
+                max(0.0, min(86400.0, float(patch["manual_override_timeout_sec"]))), 1
+            )
+
+        if "autostart" in patch:
+            self.app_cfg.autostart = bool(patch["autostart"])
+        if "hotkeys_enabled" in patch:
+            self.app_cfg.hotkeys.enabled = bool(patch["hotkeys_enabled"])
+
+        nc_changed = False
+        if "night_cap_enabled" in patch:
+            nc_cfg.enabled = bool(patch["night_cap_enabled"])
+            nc_changed = True
+        if "night_cap_start_hour" in patch and patch["night_cap_start_hour"] is not None:
+            nc_cfg.start_hour = max(0, min(23, int(patch["night_cap_start_hour"])))
+            nc_changed = True
+        if "night_cap_end_hour" in patch and patch["night_cap_end_hour"] is not None:
+            nc_cfg.end_hour = max(0, min(23, int(patch["night_cap_end_hour"])))
+            nc_changed = True
+        if "night_cap_max_brightness" in patch and patch["night_cap_max_brightness"] is not None:
+            nc_cfg.max_brightness = max(10, min(255, int(patch["night_cap_max_brightness"])))
+            nc_changed = True
+        if nc_changed:
+            self.color_engine.update_config(self.app_cfg.color)
+
+        if "webui_host" in patch and isinstance(patch["webui_host"], str):
+            clean_host = patch["webui_host"].strip()
+            if clean_host and clean_host != ui_cfg.host:
+                ui_cfg.host = clean_host
+                restart_required = True
+        if "webui_port" in patch and patch["webui_port"] is not None:
+            clean_port = max(1024, min(65535, int(patch["webui_port"])))
+            if clean_port != ui_cfg.port:
+                ui_cfg.port = clean_port
+                restart_required = True
+
+        if (
+            new_url is not None
+            or new_token is not None
+            or helpers_updated
+            or force_reconnect
+        ):
+            await self.ha.reconfigure(
+                url=new_url,
+                token=new_token,
+                sync_switch=ha_cfg.sync_switch,
+                mode_select=ha_cfg.mode_select,
+                preset_select=ha_cfg.preset_select,
+                update_helpers=helpers_updated,
+                force_reconnect=force_reconnect,
+            )
+
+        self._schedule_autosave(0.1)
+        return {
+            "ok": True,
+            "restart_required": restart_required,
+            "ha_token_configured": bool(self.ha.token),
+        }
+
     def update_settings(self, settings: dict[str, Any]) -> None:
         if "fps" in settings:
             new_fps = max(0.5, min(60.0, float(settings["fps"])))
@@ -1668,6 +1822,30 @@ class AmbientController:
                 "bias_kelvin": int(b.kelvin),
                 "bias_brightness": int(b.brightness),
                 "bias_use_native_kelvin": bool(b.use_native_kelvin),
+            },
+            "app_settings": {
+                "ha_url": self.app_cfg.home_assistant.url,
+                "ha_token_configured": bool(self.ha.token.strip()),
+                "ha_token_hint": self._masked_token_hint(),
+                "ha_sync_switch": self.app_cfg.home_assistant.sync_switch or "",
+                "ha_mode_select": self.app_cfg.home_assistant.mode_select or "",
+                "ha_preset_select": self.app_cfg.home_assistant.preset_select or "",
+                "ha_transition": float(self.app_cfg.home_assistant.transition),
+                "restore_on_stop": bool(self.app_cfg.home_assistant.restore_on_stop),
+                "manual_override_enabled": bool(
+                    self.app_cfg.home_assistant.manual_override_enabled
+                ),
+                "manual_override_timeout_sec": float(
+                    self.app_cfg.home_assistant.manual_override_timeout_sec
+                ),
+                "autostart": bool(self.app_cfg.autostart),
+                "hotkeys_enabled": bool(self.app_cfg.hotkeys.enabled),
+                "night_cap_enabled": bool(self.app_cfg.color.night_cap.enabled),
+                "night_cap_start_hour": int(self.app_cfg.color.night_cap.start_hour),
+                "night_cap_end_hour": int(self.app_cfg.color.night_cap.end_hour),
+                "night_cap_max_brightness": int(self.app_cfg.color.night_cap.max_brightness),
+                "webui_host": self.app_cfg.webui.host,
+                "webui_port": int(self.app_cfg.webui.port),
             },
             "error": self.last_error or self.audio_capture.last_error or self.ha.last_error,
         }

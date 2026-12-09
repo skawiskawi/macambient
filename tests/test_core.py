@@ -1116,3 +1116,69 @@ async def test_import_and_delete_ha_lights(tmp_path: Path) -> None:
     assert kitchen_id not in ctrl.music_cfg["lights"]
     assert "light.kitchen_strip" not in managed_updates[-1]
     assert await ctrl.delete_light("nonexistent_light") is False
+
+
+@pytest.mark.asyncio
+async def test_app_settings_token_persistence_and_masking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    env_path = tmp_path / ".env"
+    env_path.write_text("OTHER_KEY=keep_me\n", encoding="utf-8")
+    monkeypatch.delenv("HA_TOKEN", raising=False)
+
+    atomic_save_config(cfg_path, AppConfig())
+    ctrl = AmbientController(cfg_path, token="")
+    ctrl.env_path = env_path
+
+    reconf_calls: list[dict[str, Any]] = []
+
+    async def fake_reconfigure(**kwargs: Any) -> None:
+        reconf_calls.append(kwargs)
+        if kwargs.get("token") is not None:
+            ctrl.ha.token = str(kwargs["token"])
+        if kwargs.get("url") is not None:
+            ctrl.ha.ws_url = ctrl.ha._build_ws_url(str(kwargs["url"]))
+
+    ctrl.ha.reconfigure = fake_reconfigure  # type: ignore[method-assign]
+
+    secret_token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9_TEST9876"
+    res = await ctrl.update_app_settings(
+        {
+            "ha_url": "http://192.168.1.10:8123",
+            "ha_token": secret_token,
+            "ha_sync_switch": "input_boolean.ambient_main",
+            "night_cap_enabled": True,
+            "night_cap_start_hour": 22,
+            "night_cap_end_hour": 7,
+            "night_cap_max_brightness": 95,
+            "manual_override_timeout_sec": 900,
+            "reconnect_ha": True,
+        }
+    )
+    assert res["ok"] is True and res["ha_token_configured"] is True
+
+    # Token is persisted in .env alongside other keys and NEVER exposed in snapshot or config.yaml
+    env_raw = env_path.read_text(encoding="utf-8")
+    assert "OTHER_KEY=keep_me" in env_raw
+    assert f"HA_TOKEN={secret_token}" in env_raw
+
+    ctrl.save_config()
+    cfg_raw = cfg_path.read_text(encoding="utf-8")
+    assert secret_token not in cfg_raw
+    assert "token:" not in cfg_raw
+
+    snap = ctrl.get_snapshot()
+    app_s = snap["app_settings"]
+    assert app_s["ha_url"] == "http://192.168.1.10:8123"
+    assert app_s["ha_token_configured"] is True
+    assert app_s["ha_token_hint"] == "••••9876"
+    assert secret_token not in str(snap)
+    assert app_s["night_cap_max_brightness"] == 95
+    assert reconf_calls[-1]["token"] == secret_token
+
+    # Clearing token removes it from .env and updates snapshot
+    await ctrl.update_app_settings({"clear_ha_token": True, "reconnect_ha": True})
+    assert "HA_TOKEN=" not in env_path.read_text(encoding="utf-8")
+    assert "OTHER_KEY=keep_me" in env_path.read_text(encoding="utf-8")
+    assert ctrl.get_snapshot()["app_settings"]["ha_token_configured"] is False
