@@ -1,0 +1,868 @@
+from __future__ import annotations
+
+import asyncio
+import colorsys
+import contextlib
+import json
+import logging
+import random
+import time
+from collections import deque
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import websockets
+from websockets.asyncio.client import ClientConnection
+from websockets.exceptions import ConnectionClosed, WebSocketException
+
+from color_engine import estimate_kelvin_from_rgb
+from models import ColorCapability, LightTelemetry
+
+logger = logging.getLogger(__name__)
+_JITTER_RNG = random.SystemRandom()
+_RGB_MODES = frozenset({"rgb", "rgbw", "rgbww", "hs", "xy"})
+
+
+def resolve_color_capability(supported_modes: Sequence[str] | None) -> ColorCapability:
+    """Maps Home Assistant light supported_color_modes to normalized capability."""
+    modes = {str(m).lower() for m in (supported_modes or [])}
+    if modes & _RGB_MODES:
+        return "rgb"
+    if "color_temp" in modes:
+        return "color_temp"
+    if "brightness" in modes or "white" in modes:
+        return "brightness"
+    return "onoff"
+
+
+@dataclass(slots=True, frozen=True)
+class LightCommand:
+    entity_id: str
+    rgb: tuple[int, int, int]
+    brightness: int
+    transition: float = 0.0
+    turn_off: bool = False
+    color_temp_kelvin: int | None = None
+    capability: ColorCapability = "rgb"
+    hs_no_brightness: bool = False
+    on_off_only: bool = False
+    min_kelvin: int = 2000
+    max_kelvin: int = 6500
+
+
+class _EntityLightWorker:
+    """Latest-wins per-entity sender preventing queue buildup on Tuya Local / Zigbee."""
+
+    def __init__(
+        self,
+        entity_id: str,
+        sender: Callable[[LightCommand], Awaitable[bool]],
+    ) -> None:
+        self.entity_id = entity_id
+        self._sender = sender
+        self._latest: LightCommand | None = None
+        self._event = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self.latency_ms: float = 0.0
+        self.sent_count: int = 0
+        self.dropped_count: int = 0
+
+    def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._run(), name=f"ha_worker_{self.entity_id}")
+
+    def enqueue(self, cmd: LightCommand) -> None:
+        self.start()
+        if self._latest is not None:
+            self.dropped_count += 1
+        self._latest = cmd
+        self._event.set()
+
+    def clear_pending(self) -> None:
+        self._latest = None
+        self._event.clear()
+
+    async def stop(self) -> None:
+        self.clear_pending()
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+        self._task = None
+
+    def telemetry(self) -> LightTelemetry:
+        return LightTelemetry(
+            latency_ms=round(self.latency_ms, 1),
+            sent_count=self.sent_count,
+            dropped_count=self.dropped_count,
+        )
+
+    async def _run(self) -> None:
+        while True:
+            await self._event.wait()
+            cmd = self._latest
+            self._latest = None
+            self._event.clear()
+            if cmd is None:
+                continue
+            t0 = time.perf_counter()
+            ok = await self._sender(cmd)
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            if ok:
+                self.sent_count += 1
+                self.latency_ms = (
+                    elapsed_ms
+                    if self.latency_ms <= 0.0
+                    else (0.25 * elapsed_ms + 0.75 * self.latency_ms)
+                )
+
+
+class HomeAssistantClient:
+    def __init__(
+        self,
+        url: str,
+        token: str,
+        sync_switch: str | None = None,
+        mode_select: str | None = None,
+        preset_select: str | None = None,
+        managed_lights: Sequence[str] | None = None,
+        on_remote_toggle: Callable[[bool], Awaitable[None]] | None = None,
+        on_remote_mode: Callable[[str], Awaitable[None]] | None = None,
+        on_remote_preset: Callable[[str], Awaitable[None]] | None = None,
+        on_sun_elevation: Callable[[float | None], Awaitable[None]] | None = None,
+        on_external_light_change: Callable[[str, dict[str, Any]], Awaitable[None]] | None = None,
+        on_light_available: Callable[[str], Awaitable[None]] | None = None,
+        on_connected: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self.ws_url = self._build_ws_url(url)
+        self.token = token
+        self.sync_switch = sync_switch or None
+        self.mode_select = mode_select or None
+        self.preset_select = preset_select or None
+        self._managed_lights: set[str] = {e for e in (managed_lights or []) if e}
+        self.on_remote_toggle = on_remote_toggle
+        self.on_remote_mode = on_remote_mode
+        self.on_remote_preset = on_remote_preset
+        self.on_sun_elevation = on_sun_elevation
+        self.on_external_light_change = on_external_light_change
+        self.on_light_available = on_light_available
+        self.on_connected = on_connected
+
+        self._ws: ClientConnection | None = None
+        self._send_lock = asyncio.Lock()
+        self._stop_event = asyncio.Event()
+        self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
+        self._workers: dict[str, _EntityLightWorker] = {}
+        self._trigger_sub_id: int | None = None
+        self._own_contexts: dict[str, float] = {}
+        self._recent_commands: dict[str, tuple[float, LightCommand]] = {}
+        self._recent_history: dict[str, deque[tuple[float, LightCommand]]] = {}
+        self._entity_supports_transition: dict[str, bool] = {}
+        self._entity_available: dict[str, bool] = {}
+        self._suppress_override_until: float = 0.0
+        self._msg_id: int = 1
+        self.connected: bool = False
+        self.last_error: str | None = None
+
+    @staticmethod
+    def _build_ws_url(url: str) -> str:
+        clean = url.strip().rstrip("/")
+        if clean.startswith("https://"):
+            clean = "wss://" + clean[len("https://") :]
+        elif clean.startswith("http://"):
+            clean = "ws://" + clean[len("http://") :]
+        elif not clean.startswith(("ws://", "wss://")):
+            clean = "ws://" + clean
+        if not clean.endswith("/api/websocket"):
+            clean += "/api/websocket"
+        return clean
+
+    def _next_id(self) -> int:
+        self._msg_id += 1
+        return self._msg_id
+
+    def _fail_pending(self) -> None:
+        for fut in list(self._pending.values()):
+            if not fut.done():
+                fut.set_result({"success": False})
+        self._pending.clear()
+
+    def _watched_entities(self) -> list[str]:
+        entities = ["sun.sun"]
+        for ent in (self.sync_switch, self.mode_select, self.preset_select):
+            if ent and ent not in entities:
+                entities.append(ent)
+        for ent in sorted(self._managed_lights):
+            if ent not in entities:
+                entities.append(ent)
+        return entities
+
+    async def set_managed_lights(self, entities: Sequence[str]) -> None:
+        new_set = {e for e in entities if e}
+        if new_set == self._managed_lights:
+            return
+        self._managed_lights = new_set
+        if self.connected:
+            await self._subscribe_entity_triggers()
+
+    def suppress_override_briefly(self, duration_sec: float = 2.5) -> None:
+        """Temporarily ignores external-change detection during scene restore/identify."""
+        self._suppress_override_until = max(
+            self._suppress_override_until, time.monotonic() + duration_sec
+        )
+
+    async def run_forever(self) -> None:
+        self._stop_event.clear()
+        attempt = 0
+        while not self._stop_event.is_set():
+            try:
+                async with websockets.connect(
+                    self.ws_url,
+                    max_size=16 * 1024 * 1024,
+                    open_timeout=10.0,
+                    close_timeout=5.0,
+                    ping_interval=20.0,
+                    ping_timeout=20.0,
+                ) as ws:
+                    self._ws = ws
+                    await self._authenticate(ws)
+                    self.connected = True
+                    self.last_error = None
+                    attempt = 0
+                    logger.info("Connected to Home Assistant WebSocket: %s", self.ws_url)
+
+                    reader = asyncio.create_task(self._read_loop(ws), name="ha_ws_reader")
+                    try:
+                        await self._bootstrap_connection()
+                        await reader
+                    finally:
+                        if not reader.done():
+                            reader.cancel()
+                            with contextlib.suppress(asyncio.CancelledError):
+                                await reader
+            except asyncio.CancelledError:
+                break
+            except (WebSocketException, OSError, TimeoutError, RuntimeError, ValueError) as exc:
+                self.last_error = str(exc)
+                logger.warning("Home Assistant connection lost: %s", exc)
+            finally:
+                self.connected = False
+                self._ws = None
+                self._trigger_sub_id = None
+                self._fail_pending()
+
+            if self._stop_event.is_set():
+                break
+            attempt += 1
+            base_delay = min(30.0, 1.0 * (2 ** min(attempt - 1, 5)))
+            delay = base_delay * _JITTER_RNG.uniform(0.8, 1.2)
+            logger.debug("Reconnecting to HA in %.2fs (attempt %d)", delay, attempt)
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(delay):
+                    await self._stop_event.wait()
+
+        await self._stop_workers()
+
+    async def _read_loop(self, ws: ClientConnection) -> None:
+        async for raw_msg in ws:
+            try:
+                payload = json.loads(raw_msg)
+            except json.JSONDecodeError as exc:
+                logger.debug("Invalid JSON from HA: %s", exc)
+                continue
+            if isinstance(payload, dict):
+                await self._handle_message(payload)
+
+    async def _bootstrap_connection(self) -> None:
+        await self._subscribe_entity_triggers()
+        await self._fetch_initial_states()
+        if self.on_connected is not None:
+            await self.on_connected()
+
+    async def stop(self) -> None:
+        self._stop_event.set()
+        await self._stop_workers()
+        if self._ws is not None:
+            with contextlib.suppress(WebSocketException, OSError):
+                await self._ws.close()
+
+    async def _stop_workers(self) -> None:
+        for worker in list(self._workers.values()):
+            await worker.stop()
+        self._workers.clear()
+
+    async def remove_entity_worker(self, entity_id: str) -> None:
+        worker = self._workers.pop(entity_id, None)
+        self._recent_commands.pop(entity_id, None)
+        self._recent_history.pop(entity_id, None)
+        if worker is not None:
+            await worker.stop()
+
+    def clear_light_queues(self) -> None:
+        for worker in self._workers.values():
+            worker.clear_pending()
+
+    def get_telemetry(self) -> dict[str, dict[str, float | int]]:
+        result: dict[str, dict[str, float | int]] = {}
+        for entity_id, worker in self._workers.items():
+            t = worker.telemetry()
+            result[entity_id] = {
+                "latency_ms": t.latency_ms,
+                "sent_count": t.sent_count,
+                "dropped_count": t.dropped_count,
+            }
+        return result
+
+    async def _authenticate(self, ws: ClientConnection) -> None:
+        async with asyncio.timeout(10.0):
+            raw_hello = await ws.recv()
+        hello = json.loads(raw_hello)
+        if hello.get("type") != "auth_required":
+            raise RuntimeError(f"Unexpected HA greeting: {hello}")
+
+        async with asyncio.timeout(10.0):
+            await ws.send(json.dumps({"type": "auth", "access_token": self.token}))
+            raw_reply = await ws.recv()
+        reply = json.loads(raw_reply)
+        if reply.get("type") != "auth_ok":
+            raise RuntimeError(f"HA authentication failed: {reply.get('message', reply)}")
+
+    async def _subscribe_entity_triggers(self) -> None:
+        if self._trigger_sub_id is not None:
+            await self._send_wait(
+                {"type": "unsubscribe_events", "subscription": self._trigger_sub_id},
+                max_wait=2.0,
+            )
+            self._trigger_sub_id = None
+
+        entities = self._watched_entities()
+        res = await self._send_wait(
+            {
+                "type": "subscribe_trigger",
+                "trigger": {"trigger": "state", "entity_id": entities},
+            },
+            max_wait=5.0,
+        )
+        if not res.get("success", False):
+            logger.warning("subscribe_trigger rejected (%s); retrying legacy key.", res)
+            res = await self._send_wait(
+                {
+                    "type": "subscribe_trigger",
+                    "trigger": {"platform": "state", "entity_id": entities},
+                },
+                max_wait=5.0,
+            )
+        if res.get("success", False) and isinstance(res.get("id"), int):
+            self._trigger_sub_id = int(res["id"])
+
+    def is_entity_available(self, entity_id: str) -> bool:
+        if not entity_id:
+            return False
+        return self._entity_available.get(entity_id, True)
+
+    def _update_entity_availability(self, entity_id: str, state_obj: dict[str, Any]) -> bool:
+        """Tracks HA entity availability and clears queued commands when unavailable."""
+        if not entity_id.startswith("light."):
+            return True
+        state_val = state_obj.get("state")
+        is_avail = state_val not in (None, "unavailable", "unknown")
+        prev = self._entity_available.get(entity_id)
+        self._entity_available[entity_id] = is_avail
+        if not is_avail:
+            worker = self._workers.get(entity_id)
+            if worker is not None:
+                worker.clear_pending()
+            if prev is not False:
+                logger.info(
+                    "Light %s is %s in Home Assistant; pausing commands until it recovers.",
+                    entity_id,
+                    state_val or "missing",
+                )
+        elif prev is False:
+            logger.info(
+                "Light %s is available again in Home Assistant; resuming commands.", entity_id
+            )
+            return True
+        return False
+
+    def _cache_entity_features(self, entity_id: str, state_obj: dict[str, Any]) -> None:
+        if not entity_id.startswith("light."):
+            return
+        attrs = state_obj.get("attributes")
+        if not isinstance(attrs, dict):
+            return
+        features = attrs.get("supported_features")
+        if isinstance(features, (int, float)):
+            # Home Assistant LightEntityFeature.TRANSITION == 32
+            self._entity_supports_transition[entity_id] = bool(int(features) & 32)
+
+    async def _fetch_initial_states(self) -> None:
+        res = await self._send_wait({"type": "get_states"}, max_wait=5.0)
+        states = res.get("result")
+        if not isinstance(states, list):
+            return
+        seen_lights: set[str] = set()
+        non_light = {
+            e for e in ("sun.sun", self.sync_switch, self.mode_select, self.preset_select) if e
+        }
+        for item in states:
+            if not isinstance(item, dict):
+                continue
+            entity_id = item.get("entity_id")
+            if isinstance(entity_id, str):
+                if entity_id.startswith("light."):
+                    seen_lights.add(entity_id)
+                    self._update_entity_availability(entity_id, item)
+                self._cache_entity_features(entity_id, item)
+            if entity_id in non_light:
+                await self._dispatch_entity_state(str(entity_id), item, is_initial=True)
+        for ent in self._managed_lights:
+            if ent.startswith("light.") and ent not in seen_lights:
+                self._update_entity_availability(ent, {"state": None})
+
+    async def discover_lights(self) -> list[dict[str, Any]]:
+        """Queries HA for all light.* entities with friendly names and color capabilities."""
+        res = await self._send_wait({"type": "get_states"}, max_wait=5.0)
+        states = res.get("result")
+        if not isinstance(states, list):
+            return []
+
+        discovered: list[dict[str, Any]] = []
+        for item in states:
+            if not isinstance(item, dict):
+                continue
+            entity_id = item.get("entity_id")
+            if not isinstance(entity_id, str) or not entity_id.startswith("light."):
+                continue
+            attrs = item.get("attributes")
+            attr_map = attrs if isinstance(attrs, dict) else {}
+            modes_raw = attr_map.get("supported_color_modes")
+            modes = [str(m) for m in modes_raw] if isinstance(modes_raw, list) else []
+            capability = resolve_color_capability(modes)
+            min_k = attr_map.get("min_color_temp_kelvin")
+            max_k = attr_map.get("max_color_temp_kelvin")
+            discovered.append(
+                {
+                    "entity_id": entity_id,
+                    "name": str(attr_map.get("friendly_name") or entity_id),
+                    "state": str(item.get("state") or "unknown"),
+                    "supported_color_modes": modes,
+                    "color_capability": capability,
+                    "min_kelvin": int(min_k) if isinstance(min_k, (int, float)) else 2000,
+                    "max_kelvin": int(max_k) if isinstance(max_k, (int, float)) else 6500,
+                }
+            )
+        discovered.sort(key=lambda d: str(d["name"]).lower())
+        return discovered
+
+    async def identify_light(
+        self,
+        entity_id: str,
+        capability: ColorCapability = "rgb",
+    ) -> bool:
+        """Flashes a single light twice and restores its previous state."""
+        if not entity_id or not self.connected or not self.is_entity_available(entity_id):
+            return False
+        self.suppress_override_briefly(3.5)
+        scene_id = "mac_ambient_identify"
+        snap_ok = await self.snapshot_lights([entity_id], scene_id=scene_id)
+        try:
+            for _ in range(2):
+                await self.set_light_immediate(
+                    entity_id, (255, 255, 255), 255, transition=0.0, capability=capability
+                )
+                await asyncio.sleep(0.38)
+                await self.set_light_immediate(
+                    entity_id, (0, 0, 0), 0, transition=0.0, turn_off=True, capability=capability
+                )
+                await asyncio.sleep(0.32)
+        finally:
+            if snap_ok:
+                await self.restore_lights(scene_id=scene_id, transition=0.2)
+        return True
+
+    @staticmethod
+    def _state_matches_command(
+        cmd: LightCommand, actual_on: bool, attrs: dict[str, Any] | None
+    ) -> bool:
+        expected_on = not (cmd.turn_off or cmd.brightness <= 0)
+        if actual_on != expected_on:
+            return False
+        if not actual_on or cmd.on_off_only or not isinstance(attrs, dict):
+            return True
+
+        if not cmd.hs_no_brightness:
+            rep_bri = attrs.get("brightness")
+            if isinstance(rep_bri, (int, float)) and abs(int(rep_bri) - cmd.brightness) > 36:
+                return False
+
+        rep_rgb = attrs.get("rgb_color")
+        if (
+            cmd.capability == "rgb"
+            and cmd.color_temp_kelvin is None
+            and isinstance(rep_rgb, (list, tuple))
+            and len(rep_rgb) == 3
+        ):
+            max_diff = max(abs(int(rep_rgb[i]) - cmd.rgb[i]) for i in range(3))
+            if max_diff > 55:
+                return False
+        return True
+
+    def _is_external_light_change(
+        self, entity_id: str, state_obj: dict[str, Any], now: float | None = None
+    ) -> bool:
+        """Distinguishes user-initiated HA/device changes from our own commands & Tuya echoes."""
+        ts = time.monotonic() if now is None else now
+        if ts < self._suppress_override_until:
+            return False
+
+        expired = [cid for cid, exp in self._own_contexts.items() if exp < ts]
+        for cid in expired:
+            self._own_contexts.pop(cid, None)
+
+        ctx = state_obj.get("context")
+        ctx_id = ctx.get("id") if isinstance(ctx, dict) else None
+        if isinstance(ctx_id, str) and ctx_id in self._own_contexts:
+            return False
+
+        hist = list(self._recent_history.get(entity_id, ()))
+        if not hist:
+            recent = self._recent_commands.get(entity_id)
+            if recent is None:
+                return False
+            hist = [recent]
+
+        new_state = state_obj.get("state")
+        if new_state in (None, "unavailable", "unknown"):
+            return False
+
+        actual_on = new_state == "on"
+        attrs_raw = state_obj.get("attributes")
+        attrs = attrs_raw if isinstance(attrs_raw, dict) else None
+
+        # Match against any command sent in the recent Tuya Local echo window (3.5s)
+        recent_window = [(c_ts, c_cmd) for c_ts, c_cmd in hist if (ts - c_ts) <= 3.5]
+        for _c_ts, c_cmd in reversed(recent_window):
+            if self._state_matches_command(c_cmd, actual_on, attrs):
+                return False
+
+        latest_ts, latest_cmd = hist[-1]
+        if (ts - latest_ts) > 3.5:
+            # Periodic Tuya heartbeat matching our last sent state is NOT an external change
+            return not self._state_matches_command(latest_cmd, actual_on, attrs)
+
+        return True
+
+    async def _handle_message(self, msg: dict[str, Any]) -> None:
+        msg_type = msg.get("type")
+        if msg_type == "result":
+            msg_id = msg.get("id")
+            if isinstance(msg_id, int):
+                fut = self._pending.pop(msg_id, None)
+                if fut is not None and not fut.done():
+                    fut.set_result(msg)
+            return
+
+        if msg_type != "event":
+            return
+        event = msg.get("event")
+        if not isinstance(event, dict):
+            return
+        variables = event.get("variables")
+        if not isinstance(variables, dict):
+            return
+        trigger = variables.get("trigger")
+        if not isinstance(trigger, dict):
+            return
+
+        entity_id = trigger.get("entity_id")
+        to_state = trigger.get("to_state")
+        if isinstance(entity_id, str) and isinstance(to_state, dict):
+            await self._dispatch_entity_state(entity_id, to_state, is_initial=False)
+
+    async def _dispatch_entity_state(
+        self, entity_id: str, state_obj: dict[str, Any], is_initial: bool = False
+    ) -> None:
+        recovered = self._update_entity_availability(entity_id, state_obj)
+        self._cache_entity_features(entity_id, state_obj)
+        if recovered and not is_initial and self.on_light_available is not None:
+            await self.on_light_available(entity_id)
+        state_val = state_obj.get("state")
+        if state_val in (None, "unavailable", "unknown"):
+            if entity_id == "sun.sun" and self.on_sun_elevation is not None:
+                await self.on_sun_elevation(None)
+            return
+
+        if entity_id == "sun.sun" and self.on_sun_elevation is not None:
+            attrs = state_obj.get("attributes")
+            elev = attrs.get("elevation") if isinstance(attrs, dict) else None
+            try:
+                parsed = float(elev) if elev is not None else None
+            except (TypeError, ValueError):
+                parsed = None
+            await self.on_sun_elevation(parsed)
+            return
+
+        if self.sync_switch and entity_id == self.sync_switch and self.on_remote_toggle:
+            if state_val in ("on", "off"):
+                await self.on_remote_toggle(state_val == "on")
+            return
+
+        if self.mode_select and entity_id == self.mode_select and self.on_remote_mode:
+            if isinstance(state_val, str) and state_val in (
+                "ambient",
+                "bias",
+                "music",
+                "accent",
+                "scenes",
+            ):
+                await self.on_remote_mode(state_val)
+            return
+
+        if (
+            self.preset_select
+            and entity_id == self.preset_select
+            and self.on_remote_preset
+            and isinstance(state_val, str)
+        ):
+            await self.on_remote_preset(state_val)
+            return
+
+        if (
+            not is_initial
+            and entity_id in self._managed_lights
+            and self.on_external_light_change is not None
+            and self._is_external_light_change(entity_id, state_obj)
+        ):
+            await self.on_external_light_change(entity_id, state_obj)
+
+    async def _send_raw(self, payload: dict[str, Any]) -> bool:
+        ws = self._ws
+        if ws is None or not self.connected:
+            return False
+        async with self._send_lock:
+            try:
+                async with asyncio.timeout(3.0):
+                    await ws.send(json.dumps(payload))
+                return True
+            except (ConnectionClosed, WebSocketException, OSError, TimeoutError) as exc:
+                logger.warning("WS send failed: %s", exc)
+                self.connected = False
+                with contextlib.suppress(WebSocketException, OSError):
+                    await ws.close()
+                return False
+
+    async def _send_wait(self, payload: dict[str, Any], max_wait: float = 2.5) -> dict[str, Any]:
+        if self._ws is None or not self.connected:
+            return {"success": False}
+
+        msg_id = self._next_id()
+        full_payload = {**payload, "id": msg_id}
+        loop = asyncio.get_running_loop()
+        fut: asyncio.Future[dict[str, Any]] = loop.create_future()
+        self._pending[msg_id] = fut
+
+        sent = await self._send_raw(full_payload)
+        if not sent:
+            self._pending.pop(msg_id, None)
+            return {"success": False}
+
+        try:
+            async with asyncio.timeout(max_wait):
+                res = await fut
+                self._record_response_context(res)
+                return res
+        except TimeoutError:
+            self._pending.pop(msg_id, None)
+            return {"success": False}
+
+    def _record_response_context(self, res: dict[str, Any]) -> None:
+        result_obj = res.get("result")
+        if not isinstance(result_obj, dict):
+            return
+        ctx = result_obj.get("context")
+        ctx_id = ctx.get("id") if isinstance(ctx, dict) else None
+        if isinstance(ctx_id, str) and ctx_id:
+            self._own_contexts[ctx_id] = time.monotonic() + 30.0
+
+    async def call_service_wait(
+        self,
+        domain: str,
+        service: str,
+        service_data: dict[str, Any],
+        max_wait: float = 2.5,
+    ) -> bool:
+        res = await self._send_wait(
+            {
+                "type": "call_service",
+                "domain": domain,
+                "service": service,
+                "service_data": service_data,
+            },
+            max_wait=max_wait,
+        )
+        return bool(res.get("success", False))
+
+    async def snapshot_lights(
+        self, entities: Sequence[str], scene_id: str = "mac_ambient_snapshot"
+    ) -> bool:
+        valid = [e for e in entities if e and self.is_entity_available(e)]
+        if not valid:
+            return False
+        return await self.call_service_wait(
+            "scene",
+            "create",
+            {"scene_id": scene_id, "snapshot_entities": valid},
+            max_wait=3.0,
+        )
+
+    async def restore_lights(
+        self, scene_id: str = "mac_ambient_snapshot", transition: float = 0.4
+    ) -> bool:
+        self.suppress_override_briefly(3.0)
+        self.clear_light_queues()
+        data: dict[str, Any] = {"entity_id": f"scene.{scene_id}"}
+        if transition > 0:
+            data["transition"] = transition
+        return await self.call_service_wait("scene", "turn_on", data, max_wait=3.0)
+
+    def enqueue_light(
+        self,
+        entity_id: str,
+        rgb: tuple[int, int, int],
+        brightness: int,
+        transition: float = 0.0,
+        turn_off: bool = False,
+        color_temp_kelvin: int | None = None,
+        capability: ColorCapability = "rgb",
+        hs_no_brightness: bool = False,
+        on_off_only: bool = False,
+        min_kelvin: int = 2000,
+        max_kelvin: int = 6500,
+    ) -> None:
+        if not entity_id or not self.connected or not self.is_entity_available(entity_id):
+            return
+        worker = self._workers.get(entity_id)
+        if worker is None:
+            worker = _EntityLightWorker(entity_id, self._execute_light_command)
+            self._workers[entity_id] = worker
+        worker.enqueue(
+            LightCommand(
+                entity_id=entity_id,
+                rgb=rgb,
+                brightness=brightness,
+                transition=transition,
+                turn_off=turn_off,
+                color_temp_kelvin=color_temp_kelvin,
+                capability=capability,
+                hs_no_brightness=hs_no_brightness,
+                on_off_only=on_off_only,
+                min_kelvin=min_kelvin,
+                max_kelvin=max_kelvin,
+            )
+        )
+
+    async def set_light_immediate(
+        self,
+        entity_id: str,
+        rgb: tuple[int, int, int],
+        brightness: int,
+        transition: float = 0.0,
+        turn_off: bool = False,
+        color_temp_kelvin: int | None = None,
+        capability: ColorCapability = "rgb",
+        hs_no_brightness: bool = False,
+        on_off_only: bool = False,
+        min_kelvin: int = 2000,
+        max_kelvin: int = 6500,
+    ) -> bool:
+        if entity_id in self._workers:
+            self._workers[entity_id].clear_pending()
+        return await self._execute_light_command(
+            LightCommand(
+                entity_id=entity_id,
+                rgb=rgb,
+                brightness=brightness,
+                transition=transition,
+                turn_off=turn_off,
+                color_temp_kelvin=color_temp_kelvin,
+                capability=capability,
+                hs_no_brightness=hs_no_brightness,
+                on_off_only=on_off_only,
+                min_kelvin=min_kelvin,
+                max_kelvin=max_kelvin,
+            )
+        )
+
+    async def _execute_light_command(self, cmd: LightCommand) -> bool:
+        if not cmd.entity_id or not self.connected or not self.is_entity_available(cmd.entity_id):
+            return False
+        now_ts = time.monotonic()
+        self._recent_commands[cmd.entity_id] = (now_ts, cmd)
+        hist = self._recent_history.setdefault(cmd.entity_id, deque(maxlen=12))
+        hist.append((now_ts, cmd))
+
+        supports_trans = self._entity_supports_transition.get(cmd.entity_id, True)
+        if cmd.turn_off or cmd.brightness <= 0:
+            data: dict[str, Any] = {"entity_id": cmd.entity_id}
+            if (
+                cmd.transition > 0
+                and cmd.capability != "onoff"
+                and not cmd.on_off_only
+                and supports_trans
+            ):
+                data["transition"] = cmd.transition
+            return await self.call_service_wait("light", "turn_off", data, max_wait=2.0)
+
+        data = {"entity_id": cmd.entity_id}
+        if cmd.on_off_only:
+            return await self.call_service_wait("light", "turn_on", data, max_wait=2.0)
+        if cmd.capability != "onoff":
+            data["brightness"] = max(1, min(255, cmd.brightness))
+            if cmd.transition > 0 and supports_trans:
+                data["transition"] = cmd.transition
+
+        if cmd.capability == "rgb":
+            if cmd.color_temp_kelvin is not None:
+                clamped_k = max(cmd.min_kelvin, min(cmd.max_kelvin, int(cmd.color_temp_kelvin)))
+                data["color_temp_kelvin"] = clamped_k
+            elif cmd.hs_no_brightness:
+                hue, sat, _ = colorsys.rgb_to_hsv(
+                    cmd.rgb[0] / 255.0, cmd.rgb[1] / 255.0, cmd.rgb[2] / 255.0
+                )
+                data.pop("brightness", None)
+                data["hs_color"] = [round(hue * 360.0, 1), round(sat * 100.0, 1)]
+            else:
+                data["rgb_color"] = [cmd.rgb[0], cmd.rgb[1], cmd.rgb[2]]
+        elif cmd.capability == "color_temp":
+            kelvin = (
+                int(cmd.color_temp_kelvin)
+                if cmd.color_temp_kelvin is not None
+                else estimate_kelvin_from_rgb(cmd.rgb, cmd.min_kelvin, cmd.max_kelvin)
+            )
+            data["color_temp_kelvin"] = max(cmd.min_kelvin, min(cmd.max_kelvin, kelvin))
+
+        return await self.call_service_wait("light", "turn_on", data, max_wait=2.0)
+
+    async def set_sync_switch(self, enabled: bool) -> None:
+        if not self.sync_switch or not self.connected:
+            return
+        domain = self.sync_switch.split(".", 1)[0]
+        await self.call_service_wait(
+            domain,
+            "turn_on" if enabled else "turn_off",
+            {"entity_id": self.sync_switch},
+            max_wait=2.0,
+        )
+
+    async def set_select_option(self, entity_id: str | None, option: str) -> None:
+        if not entity_id or not self.connected:
+            return
+        domain = entity_id.split(".", 1)[0]
+        await self.call_service_wait(
+            domain,
+            "select_option",
+            {"entity_id": entity_id, "option": option},
+            max_wait=2.0,
+        )

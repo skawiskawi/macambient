@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mac Ambient — Mini Controller</title>
+<style>
+  :root {
+    --bg: #070e27;
+    --card: rgba(14, 26, 64, 0.78);
+    --border: rgba(174, 185, 225, 0.16);
+    --text: #ffffff;
+    --muted: #8b99c2;
+    --magenta: #cb3cff;
+    --cyan: #00c2ff;
+    --ok: #14ca74;
+    --warn: #fdb52a;
+    --err: #ff5a65;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 10% 10%, rgba(0, 194, 255, 0.35), transparent 45%),
+      radial-gradient(circle at 90% 90%, rgba(203, 60, 255, 0.35), transparent 45%),
+      var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 14px;
+  }
+  .mini {
+    width: 100%;
+    max-width: 390px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--err); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .pill.ok { color: var(--ok); border-color: rgba(20, 202, 116, 0.4); }
+  .pill.cyan { color: var(--cyan); border-color: rgba(0, 194, 255, 0.4); }
+  .pill.magenta { color: var(--magenta); border-color: rgba(203, 60, 255, 0.45); }
+  .pill.warn { color: var(--warn); border-color: rgba(253, 181, 42, 0.45); }
+  .glow-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(6, 12, 32, 0.72);
+    border: 1px solid var(--border);
+  }
+  .orb-pair { display: flex; align-items: center; gap: 8px; }
+  .orb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    background: #1d2744;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    background: rgba(6, 12, 32, 0.7);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  button {
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 7px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.12); }
+  .mode-btn { padding: 7px 4px; font-size: 11px; border: none; background: transparent; color: var(--muted); }
+  .mode-btn.active {
+    background: linear-gradient(135deg, var(--magenta), var(--cyan));
+    color: #fff;
+  }
+  .cta {
+    background: linear-gradient(135deg, var(--magenta), #7f25fb);
+    border: none;
+    color: #fff;
+  }
+  .cta.off { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+  .panel {
+    background: rgba(6, 12, 32, 0.58);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .panel-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .chip.active { border-color: var(--cyan); background: rgba(0, 194, 255, 0.18); color: #fff; }
+  .hidden { display: none; }
+  a.link { color: var(--cyan); text-decoration: none; font-size: 11.5px; }
+  .pomo-time { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="mini">
+  <div class="row">
+    <div class="brand">
+      <span id="haDot" class="dot"></span>
+      <span>MacAmbient Mini</span>
+    </div>
+    <div class="row" style="gap:6px;">
+      <span id="fpsPill" class="pill cyan">0 FPS</span>
+      <a class="link" href="/" target="_top">Pełny panel ↗</a>
+    </div>
+  </div>
+
+  <div class="glow-strip">
+    <div class="orb-pair">
+      <span id="orbL" class="orb"></span>
+      <span id="orbR" class="orb"></span>
+      <span id="statusTxt" style="font-size:12px;color:var(--muted);">Łączenie...</span>
+    </div>
+    <button id="powerBtn" class="cta" onclick="send({action:'toggle'})">ON</button>
+  </div>
+
+  <div id="overrideBar" class="panel hidden" style="border-color:rgba(253,181,42,0.45);">
+    <div class="row">
+      <span id="overrideTxt" style="font-size:11.5px;color:var(--warn);">Override aktywny</span>
+      <button onclick="send({action:'clear_override'})" style="padding:4px 8px;font-size:11px;">Przejmij</button>
+    </div>
+  </div>
+
+  <div class="modes">
+    <button id="m_ambient" class="mode-btn" onclick="send({action:'set_mode',mode:'ambient'})">Ambient</button>
+    <button id="m_bias" class="mode-btn" onclick="send({action:'set_mode',mode:'bias'})">Bias</button>
+    <button id="m_music" class="mode-btn" onclick="send({action:'set_mode',mode:'music'})">Music</button>
+    <button id="m_accent" class="mode-btn" onclick="send({action:'set_mode',mode:'accent'})">Motyw</button>
+    <button id="m_scenes" class="mode-btn" onclick="send({action:'set_mode',mode:'scenes'})">Sceny</button>
+  </div>
+
+  <div id="ctxAmbient" class="panel hidden">
+    <div class="panel-title">Presety Ambient</div>
+    <div class="grid-2">
+      <button class="chip" onclick="send({action:'preset',name:'natural'})">Wierny</button>
+      <button class="chip" onclick="send({action:'preset',name:'cinema_accent'})">Kino Akcent</button>
+      <button class="chip" onclick="send({action:'preset',name:'game'})">Gra</button>
+      <button class="chip" onclick="send({action:'preset',name:'relax'})">Relaks</button>
+    </div>
+  </div>
+
+  <div id="ctxMusic" class="panel hidden">
+    <div class="row">
+      <span class="panel-title">Music Sync FX</span>
+      <span id="miniBpm" class="pill magenta">0 BPM</span>
+    </div>
+    <div class="grid-3">
+      <button
+        onpointerdown="send({action:'music_fx',fx:'hold_strobe',value:true})"
+        onpointerup="send({action:'music_fx',fx:'hold_strobe',value:false})"
+        onpointerleave="send({action:'music_fx',fx:'hold_strobe',value:false})">Strobe</button>
+      <button id="miniBlackout" onclick="send({action:'music_fx',fx:'blackout'})">Blackout</button>
+      <button onclick="send({action:'music_fx',fx:'next_color'})">Kolor ↻</button>
+    </div>
+    <div id="miniTrack" style="font-size:11px;color:var(--muted);"></div>
+  </div>
+
+  <div id="ctxAccent" class="panel hidden">
+    <div class="row">
+      <span class="panel-title">Motyw OKLCH</span>
+      <button id="miniFreezeBtn" onclick="send({action:'toggle_freeze_accent'})">Zamroź kolor</button>
+    </div>
+  </div>
+
+  <div id="ctxScenes" class="panel hidden">
+    <div class="panel-title">Sceny proceduralne OKLCH</div>
+    <div class="grid-3">
+      <button id="sc_fireplace" class="chip" onclick="pickScene('fireplace')">Kominek</button>
+      <button id="sc_aurora" class="chip" onclick="pickScene('aurora')">Zorza</button>
+      <button id="sc_ocean" class="chip" onclick="pickScene('ocean')">Ocean</button>
+      <button id="sc_storm" class="chip" onclick="pickScene('storm')">Burza</button>
+      <button id="sc_sunrise" class="chip" onclick="pickScene('sunrise')">Wschód</button>
+      <button id="sc_cyberpunk" class="chip" onclick="pickScene('cyberpunk')">Cyber</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <div>
+        <div class="panel-title">Pomodoro & Alert</div>
+        <span id="pomoTime" class="pomo-time">25:00</span>
+        <span id="pomoPhase" class="pill" style="margin-left:6px;">Gotowy</span>
+      </div>
+      <div class="row" style="gap:5px;">
+        <button id="pomoToggle" onclick="togglePomo()">Start</button>
+        <button onclick="send({action:'pomodoro',cmd:'reset'})">↺</button>
+        <button onclick="send({action:'flash_alert',color:'#00c2ff',pattern:'pulse'})" title="Wyślij puls alertu">⚡</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let ws = null;
+let pomoRunning = false;
+
+function send(obj) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+
+function pickScene(id) {
+  send({ action: "scene_update", patch: { active_scene: id } });
+  send({ action: "set_mode", mode: "scenes" });
+}
+
+function togglePomo() {
+  send({ action: "pomodoro", cmd: pomoRunning ? "pause" : "start" });
+}
+
+function paintOrb(id, on, rgb) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (on) {
+    el.style.background = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    el.style.boxShadow = `0 0 12px rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.8)`;
+  } else {
+    el.style.background = "#1d2744";
+    el.style.boxShadow = "none";
+  }
+}
+
+function fmtSec(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function render(s) {
+  document.getElementById("haDot").className = "dot" + (s.ha_connected ? " ok" : "");
+  const pwr = document.getElementById("powerBtn");
+  pwr.textContent = s.enabled ? "ON" : "OFF";
+  pwr.className = "cta" + (s.enabled ? "" : " off");
+
+  document.getElementById("fpsPill").textContent =
+    s.mode === "bias" ? `${s.bias_active_kelvin}K` : `${(s.actual_fps || 0).toFixed(1)} FPS`;
+  document.getElementById("statusTxt").textContent =
+    s.active_app_profile ? `Profil: ${s.active_app_profile}` : (s.enabled ? `Tryb: ${s.mode}` : "Wstrzymany");
+
+  paintOrb("orbL", s.enabled && s.left.enabled && s.left.brightness > 0, s.left.rgb);
+  paintOrb("orbR", s.enabled && s.right.enabled && s.right.brightness > 0, s.right.rgb);
+
+  const ov = s.manual_overrides || [];
+  const ovBar = document.getElementById("overrideBar");
+  ovBar.classList.toggle("hidden", ov.length === 0);
+  if (ov.length) document.getElementById("overrideTxt").textContent = `Override: ${ov.join(", ")}`;
+
+  for (const m of ["ambient", "bias", "music", "accent", "scenes"]) {
+    const b = document.getElementById(`m_${m}`);
+    if (b) b.className = "mode-btn" + (s.mode === m ? " active" : "");
+  }
+  document.getElementById("ctxAmbient").classList.toggle("hidden", s.mode !== "ambient");
+  document.getElementById("ctxMusic").classList.toggle("hidden", s.mode !== "music");
+  document.getElementById("ctxAccent").classList.toggle("hidden", s.mode !== "accent");
+  document.getElementById("ctxScenes").classList.toggle("hidden", s.mode !== "scenes");
+
+  if (s.music_telemetry) {
+    document.getElementById("miniBpm").textContent = `${s.music_telemetry.bpm || 0} BPM`;
+    document.getElementById("miniBlackout").style.borderColor =
+      s.music_telemetry.live_blackout ? "var(--err)" : "";
+  }
+  if (s.cover_art && s.cover_art.track) {
+    document.getElementById("miniTrack").textContent = `♫ ${s.cover_art.artist} — ${s.cover_art.track}`;
+  } else {
+    document.getElementById("miniTrack").textContent = "";
+  }
+  if (s.accent_telemetry) {
+    document.getElementById("miniFreezeBtn").textContent =
+      s.accent_telemetry.frozen_rgb ? "Odmroź kolor ✕" : "Zamroź kolor";
+  }
+  if (s.scene_settings) {
+    for (const sc of ["fireplace", "aurora", "ocean", "storm", "sunrise", "cyberpunk"]) {
+      const el = document.getElementById(`sc_${sc}`);
+      if (el) el.className = "chip" + (s.scene_settings.active_scene === sc ? " active" : "");
+    }
+  }
+  if (s.pomodoro) {
+    pomoRunning = Boolean(s.pomodoro.running);
+    document.getElementById("pomoTime").textContent = fmtSec(s.pomodoro.remaining_sec || 0);
+    const phMap = { idle: "Gotowy", work: "Praca", break: "Przerwa" };
+    document.getElementById("pomoPhase").textContent = phMap[s.pomodoro.phase] || s.pomodoro.phase;
+    document.getElementById("pomoToggle").textContent = pomoRunning ? "Pauza" : "Start";
+  }
+}
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws.onmessage = (ev) => render(JSON.parse(ev.data));
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+connect();
+</script>
+</body>
+</html>

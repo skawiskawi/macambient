@@ -1,0 +1,148 @@
+# Mac Ambient Light — example configuration
+# Copy this file to config.yaml and adjust Home Assistant URL and light entity IDs.
+# Note: Put your Home Assistant token in .env (HA_TOKEN=...), NOT in config.yaml.
+
+home_assistant:
+  url: http://homeassistant.local:8123
+  sync_switch: input_boolean.mac_ambient_sync
+  mode_select: null
+  preset_select: null
+  transition: 0.15
+  restore_on_stop: true
+  manual_override_enabled: true
+  manual_override_timeout_sec: 1800.0
+
+mode: ambient
+autostart: false
+current_preset: natural
+
+room_layout:
+  width_cm: 360.0
+  height_cm: 240.0
+  desk:
+    x_cm: 40.0
+    y_cm: 40.0
+    width_cm: 140.0
+    depth_cm: 70.0
+  screen:
+    x_cm: 110.0
+    y_cm: 55.0
+    width_cm: 72.0
+    angle_deg: 0.0
+  viewer:
+    x_cm: 110.0
+    y_cm: 115.0
+
+lights:
+  - id: monitor_left
+    name: Monitor Left
+    entity_id: light.desk_left
+    transport: ha
+    role: monitor
+    role_label: Ekran L
+    enabled: true
+    x_cm: 70.0
+    y_cm: 48.0
+    height_z: 0.45
+    spatial_auto: false
+    zone: [0.0, 0.0, 0.3, 1.0]
+    brightness_scale: 1.0
+    smoothing_scale: 1.0
+    extraction_mode: average
+    color_capability: rgb
+
+  - id: monitor_right
+    name: Monitor Right
+    entity_id: light.desk_right
+    transport: ha
+    role: monitor
+    role_label: Ekran P
+    enabled: true
+    x_cm: 150.0
+    y_cm: 48.0
+    height_z: 0.45
+    spatial_auto: false
+    zone: [0.7, 0.0, 1.0, 1.0]
+    brightness_scale: 1.0
+    smoothing_scale: 1.0
+    extraction_mode: average
+    color_capability: rgb
+
+  - id: room_right
+    name: Side Lamp
+    entity_id: light.room_side
+    transport: ha
+    role: ambient
+    role_label: Bok P
+    enabled: true
+    x_cm: 310.0
+    y_cm: 70.0
+    height_z: 0.55
+    spatial_auto: true
+    brightness_scale: 0.65
+    smoothing_scale: 0.5
+    min_interval: 0.25
+    transition_mult: 1.8
+    extraction_mode: accent
+    color_capability: rgb
+
+  - id: room_back_top
+    name: Back Lamp
+    entity_id: light.room_back
+    transport: ha
+    role: ambient
+    role_label: Tył / Góra
+    enabled: true
+    x_cm: 140.0
+    y_cm: 205.0
+    height_z: 0.85
+    spatial_auto: true
+    brightness_scale: 0.55
+    smoothing_scale: 0.5
+    min_interval: 0.25
+    extraction_mode: accent
+    color_capability: rgb
+
+capture:
+  fps: 6.0
+  downscale_width: 160
+  downscale_height: 90
+  auto_crop_black_bars: true
+
+color:
+  zone_width: 0.25
+  smoothing: 0.30
+  smoothing_mode: inertia
+  brightness_gamma: 1.8
+  saturation_boost: 1.0
+  min_brightness: 10
+  max_brightness: 230
+  deadband: 6
+  turn_off_on_black: true
+
+bias:
+  adaptive: true
+  kelvin: 6500
+  day_kelvin: 6500
+  night_kelvin: 2900
+  brightness: 145
+  use_native_kelvin: false
+  use_sun_elevation: true
+
+music:
+  capture_system_audio: true
+  scene: club_strobe
+  palette: cover_art
+  sensitivity: 1.7
+  color_change_beats: 8
+  strobe_enabled: true
+  strobe_threshold: 0.62
+  contrast_amount: 0.65
+  peak_white_boost: 0.35
+
+webui:
+  host: 127.0.0.1
+  port: 8765
+
+hotkeys:
+  enabled: true

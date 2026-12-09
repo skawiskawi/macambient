@@ -1,0 +1,29 @@
+# Secrets & personal local configuration
+.env
+config.yaml
+*.bak
+*.backup
+.config_*.tmp
+
+# Logs
+*.log
+
+# Python / Virtualenv / Caches / Coverage
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
