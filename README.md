@@ -1,32 +1,32 @@
 # Mac Ambient Light
 
-Natywna aplikacja dla **macOS** integrująca przechwytywanie ekranu i dźwięku systemowego (`ScreenCaptureKit`) z **Home Assistant** oraz taśmami LED **WLED / DDP (UDP)**. Sterowanie odbywa się przez nowoczesny panel WWW (glassmorphism), pasek menu macOS (`rumps`) oraz skróty klawiszowe i REST API.
+Native **macOS** application integrating real-time screen and system audio capture (`ScreenCaptureKit`) with **Home Assistant** and **WLED / DDP (UDP)** LED strips. Controlled through a glassmorphic web dashboard, macOS menu bar (`rumps`), global hotkeys, and a local REST API.
 
-## Główne możliwości
+## Key Features
 
-- **Światła (Smart Hub)** — ręczne sterowanie wszystkimi lampami (włącz/wyłącz, kolor RGB, jasność, temperatura barwowa Kelvin, szybkie nastroje, detekcja niedostępnych encji HA oraz automatyczne wykrywanie ręcznych zmian z zewnątrz).
-- **Ambient Light** — przechwytywanie ekranu w czasie rzeczywistym w przestrzeni kolorów **Oklab / OKLCH**:
-  - tryb strefowy ekranu z automatycznym przycinaniem czarnych pasów (*letterbox / pillarbox*),
-  - **Motyw wiodący (Accent OKLCH)** z radarem dominujących akcentów i zamrażaniem barwy,
-  - **Bias Lighting** adaptujący temperaturę barwową do pory dnia / wysokości słońca,
-  - **Sceny dynamiczne** (Aurora, Kominek, Ocean, Burza, Las),
-  - **Mapa pokoju 2.5D** z automatyczną projekcją stref ekranu 16:9,
-  - **Auto-Profile** przełączające tryb w zależności od aktywnej aplikacji na macOS.
-- **Music Sync** — analiza stereo **FFT** dźwięku systemowego na żywo (`ScreenCaptureKit`, bez potrzeby instalacji wirtualnych kart audio):
-  - centralny odtwarzacz z okładką ze **Spotify / Apple Music**, sterowaniem odtwarzaniem, paskiem postępu i automatyczną paletą barw z okładki,
-  - 3-stronny wizualizer widma FFT wokół okładki (style: *Słupki*, *Fala*, *Aura* + tryb pełnoekranowy),
-  - 10 scen kolorystycznych + edytor własnych scen oraz reguły wyzwalaczy (*Bass / Sub-Bass / Wokal / Werbel / Hi-Hat / Drop* → dowolna lampa i kolor),
-  - automatyczne profile ustawień zapamiętywane osobno dla każdego utworu,
-  - tryb czystego przełączania `WŁ/WYŁ` dla lamp w efektach *Strobe* i *Ping-Pong*.
-- **Dodatki**: wsparcie transportu UDP (**WLED DRGB** i **DDP**), timer Pomodoro, powiadomienia świetlne przez REST API (`/api/flash`), widok kompaktowy `/mini`.
+- **Lights (Smart Hub)** — Direct manual control over every light (power, RGB color, brightness, Kelvin white temperature, quick moods, unavailable HA entity detection, and automatic external manual-override detection).
+- **Ambient Light** — Real-time screen sampling in perceptual **Oklab / OKLCH** color space:
+  - Per-zone screen sync with automatic black-bar detection (*letterbox / pillarbox*),
+  - **Dominant Accent (OKLCH)** mode with live accent radar and color freeze,
+  - **Bias Lighting** adapting color temperature to time of day / sun elevation,
+  - **Dynamic Scenes** (Aurora, Fireplace, Ocean, Storm, Forest),
+  - **2.5D Room Map** with automatic 16:9 screen-zone projection,
+  - **Auto-Profiles** switching lighting modes based on the active macOS app.
+- **Music Sync** — Real-time stereo **FFT** system audio analysis (`ScreenCaptureKit`, no virtual audio drivers required):
+  - Centered player with **Spotify / Apple Music** album artwork, hover playback controls, seekable progress bar, and live cover-art palette extraction,
+  - 3-sided real multi-band FFT visualizer around the album cover (*Bars*, *Wave*, *Aura* styles + fullscreen mode),
+  - 10 built-in color scenes + custom scene editor and custom trigger rules (*Bass / Sub-Bass / Vocals / Snare / Hi-Hat / Drop* → any light and color),
+  - Automatic per-song lighting profiles saved and restored in the background,
+  - Pure `ON/OFF` toggle mode for fixtures in *Strobe* and *Ping-Pong* roles.
+- **Extras**: UDP transport (**WLED DRGB** & **DDP**), Pomodoro timer, visual notification alerts via REST API (`/api/flash`), and compact `/mini` view.
 
-## Wymagania
+## Requirements
 
-- **macOS 13+** (Ventura lub nowszy — wymagany przez `ScreenCaptureKit` dla przechwytywania audio/ekranu)
+- **macOS 13+** (Ventura or newer — required by `ScreenCaptureKit` for audio/screen capture)
 - **Python 3.12+**
-- **Home Assistant** z wygenerowanym tokenem **Long-Lived Access Token** (opcjonalnie same lampy WLED/DDP po UDP)
+- **Home Assistant** with a **Long-Lived Access Token** (optional if using UDP WLED/DDP lights only)
 
-## Instalacja i uruchomienie
+## Installation & Setup
 
 ```bash
 git clone https://github.com/skawiskawi/macambient.git
@@ -37,45 +37,45 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 1. Skonfiguruj token Home Assistant
+### 1. Configure Home Assistant Token
 
 ```bash
 cp .env.example .env
 ```
 
-Wklej swój *Long-Lived Access Token* do `.env`:
+Paste your Home Assistant *Long-Lived Access Token* into `.env`:
 
 ```env
-HA_TOKEN=twoj_token_z_home_assistant
+HA_TOKEN=your_home_assistant_long_lived_access_token
 ```
 
-### 2. Skonfiguruj lampy i adres Home Assistant
+### 2. Configure Lights & Home Assistant URL
 
 ```bash
 cp config.example.yaml config.yaml
 ```
 
-Otwórz `config.yaml` i uzupełnij `home_assistant.url` oraz listę swoich encji w sekcji `lights`.
+Edit `config.yaml` and set `home_assistant.url` along with your light entity IDs under `lights`.
 
-### 3. Uruchom aplikację
+### 3. Run the Application
 
 ```bash
 python main.py
 ```
 
-Po starcie panel WWW dostępny jest domyślnie pod adresem:
-- **Panel główny**: `http://127.0.0.1:8765`
-- **Widok kompaktowy**: `http://127.0.0.1:8765/mini`
+Once started, open the web interface:
+- **Main Dashboard**: `http://127.0.0.1:8765`
+- **Compact Mini View**: `http://127.0.0.1:8765/mini`
 
-## Wymagane uprawnienia macOS
+## Required macOS Permissions
 
-Przy pierwszym uruchomieniu nadaj terminalowi / Pythonowi uprawnienia w **Ustawienia systemowe → Prywatność i ochrona**:
-1. **Nagrywanie ekranu i dźwięku systemowego** — wymagane dla trybów *Ambient Light* oraz *Music Sync*.
-2. **Automatyzacja** (Spotify / Music) — opcjonalne, używane do pobierania okładki, tytułu i sterowania odtwarzaczem w *Music Sync*.
+On first launch, grant your terminal / Python runtime permissions under **System Settings → Privacy & Security**:
+1. **Screen & System Audio Recording** — required for *Ambient Light* and *Music Sync*.
+2. **Automation** (Spotify / Music) — optional, used for album artwork, track metadata, and playback controls in *Music Sync*.
 
-## REST API (przykłady)
+## REST API Examples
 
-Wywołanie błysku powiadomienia na lampach:
+Trigger a visual alert flash on your lights:
 
 ```bash
 curl -X POST http://127.0.0.1:8765/api/flash \
@@ -83,7 +83,7 @@ curl -X POST http://127.0.0.1:8765/api/flash \
   -d '{"color":"#00c2ff","pattern":"breathe","duration_ms":1600}'
 ```
 
-Zmiana trybu pracy (`ambient`, `accent`, `bias`, `music`, `scenes`):
+Switch lighting mode (`ambient`, `accent`, `bias`, `music`, `scenes`):
 
 ```bash
 curl -X POST http://127.0.0.1:8765/api/mode \
@@ -91,7 +91,7 @@ curl -X POST http://127.0.0.1:8765/api/mode \
   -d '{"mode":"music"}'
 ```
 
-## Rozwój i testy
+## Development & Tests
 
 ```bash
 pip install -r requirements-dev.txt
@@ -100,6 +100,6 @@ mypy .
 pytest
 ```
 
-## Licencja
+## License
 
-Projekt udostępniany na licencji [MIT](LICENSE).
+Released under the [MIT License](LICENSE).

@@ -15,9 +15,9 @@ from pydantic import BaseModel, Field
 from models import AppConfig, FlashPattern
 
 _FALLBACK_HTML = (
-    "<!DOCTYPE html><html lang='pl'><head><meta charset='UTF-8'>"
+    "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
     "<title>Mac Ambient Light</title></head>"
-    "<body><p>Brak pliku index.html w katalogu aplikacji.</p></body></html>"
+    "<body><p>Missing index.html in application directory.</p></body></html>"
 )
 
 
@@ -130,7 +130,6 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     @app.get("/lights", response_class=HTMLResponse)
     @app.get("/music", response_class=HTMLResponse)
     @app.get("/accent", response_class=HTMLResponse)
-    @app.get("/motyw", response_class=HTMLResponse)
     @app.get("/scenes", response_class=HTMLResponse)
     @app.get("/room", response_class=HTMLResponse)
     async def index() -> HTMLResponse:

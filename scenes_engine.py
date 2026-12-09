@@ -19,38 +19,38 @@ from models import (
 SCENE_CATALOG: list[dict[str, str]] = [
     {
         "id": "fireplace",
-        "name": "Kominek",
-        "subtitle": "Ciepły żar, pulsowanie płomieni i bursztynowe iskry",
+        "name": "Fireplace",
+        "subtitle": "Warm embers, flickering flames, and amber sparks",
         "accent": "#ff6b2b",
     },
     {
         "id": "aurora",
-        "name": "Zorza polarna",
-        "subtitle": "Powolne kurtyny szmaragdu, turkusu i fioletu w OKLCH",
+        "name": "Aurora Borealis",
+        "subtitle": "Slow curtains of emerald, turquoise, and violet in OKLCH",
         "accent": "#14ca74",
     },
     {
         "id": "ocean",
         "name": "Ocean",
-        "subtitle": "Głęboki błękit i bioluminescencyjne fale przez pokój",
+        "subtitle": "Deep blue and bioluminescent waves across the room",
         "accent": "#00c2ff",
     },
     {
         "id": "storm",
-        "name": "Burza",
-        "subtitle": "Nocne indygo z naturalnymi dalekimi rozbłyskami piorunów",
+        "name": "Storm",
+        "subtitle": "Midnight indigo with distant natural lightning flashes",
         "accent": "#7f9cff",
     },
     {
         "id": "sunrise",
-        "name": "Wschód słońca",
-        "subtitle": "Spokojny cykl od świtu przez róż i złoto po światło dnia",
+        "name": "Sunrise",
+        "subtitle": "Calm cycle from dawn through rose and gold into daylight",
         "accent": "#fdb52a",
     },
     {
         "id": "cyberpunk",
         "name": "Cyberpunk Neon",
-        "subtitle": "Pulsująca magenta, elektryczny cyjan i nocny fiolet",
+        "subtitle": "Pulsing magenta, electric cyan, and midnight violet",
         "accent": "#cb3cff",
     },
 ]

@@ -18,12 +18,12 @@ from color_math import (
 )
 from models import ZoneState
 
-# 8 predefiniowanych scen kolorystycznych (1. wszystkie światła białe + 7 barwnych)
+# 10 built-in color scenes (1st all-white studio + 9 vibrant color palettes)
 PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "pure_white",
-        "name": "Czysta Biel (Studio)",
-        "subtitle": "Wszystkie światła białe — koncertowy beam & strobe show",
+        "name": "Pure White (Studio)",
+        "subtitle": "All-white lighting — concert beam & strobe show",
         "colors": [
             [255, 255, 255],
             [244, 248, 255],
@@ -34,7 +34,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "neon_club",
         "name": "Neon Club",
-        "subtitle": "Fiolet, cyjan, magenta i elektryczny kobalt",
+        "subtitle": "Violet, cyan, magenta, and electric cobalt",
         "colors": [
             [145, 35, 255],
             [0, 215, 255],
@@ -45,7 +45,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "sunset_heat",
         "name": "Sunset Heat",
-        "subtitle": "Gorący ogień, bursztyn, magenta i głęboki fiolet",
+        "subtitle": "Blazing fire, amber, magenta, and deep violet",
         "colors": [
             [255, 65, 20],
             [255, 165, 10],
@@ -56,7 +56,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "cyber_ice",
         "name": "Cyber Ice",
-        "subtitle": "Arktyczny błękit, mięta, kobalt i ametyst",
+        "subtitle": "Arctic blue, mint, cobalt, and amethyst",
         "colors": [
             [0, 195, 255],
             [30, 255, 195],
@@ -67,7 +67,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "acid_rave",
         "name": "Acid Rave",
-        "subtitle": "Limonka, neonowa żółć, cyjan i gorący róż",
+        "subtitle": "Lime, neon yellow, cyan, and hot pink",
         "colors": [
             [45, 255, 55],
             [225, 255, 0],
@@ -78,7 +78,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "warm_vinyl",
         "name": "Warm Vinyl",
-        "subtitle": "Ciepły bursztyn, koral, złoto i burgund",
+        "subtitle": "Warm amber, coral, gold, and burgundy",
         "colors": [
             [255, 130, 45],
             [255, 75, 55],
@@ -89,7 +89,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "blood_moon",
         "name": "Blood Moon",
-        "subtitle": "Karmin, ciemna purpura, żar i nocne indygo",
+        "subtitle": "Crimson, dark purple, ember, and midnight indigo",
         "colors": [
             [255, 18, 35],
             [195, 0, 105],
@@ -100,7 +100,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "emerald_pulse",
         "name": "Emerald Pulse",
-        "subtitle": "Szmaragd, turkus, limonka i głęboki błękit",
+        "subtitle": "Emerald, turquoise, lime, and deep blue",
         "colors": [
             [16, 235, 130],
             [0, 210, 225],
@@ -111,7 +111,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "royal_gold",
         "name": "Royal Gold",
-        "subtitle": "Złoto, szampańska biel, głęboki fiolet i królewski błękit",
+        "subtitle": "Gold, champagne white, deep violet, and royal blue",
         "colors": [
             [255, 195, 25],
             [255, 238, 175],
@@ -122,7 +122,7 @@ PALETTE_CATALOG: list[dict[str, Any]] = [
     {
         "id": "tokyo_rose",
         "name": "Tokyo Rose",
-        "subtitle": "Wiśniowy neon, lawenda, błękit i koral",
+        "subtitle": "Cherry neon, lavender, sky blue, and coral",
         "colors": [
             [255, 45, 125],
             [195, 115, 255],
@@ -138,18 +138,18 @@ PALETTES: dict[str, list[tuple[int, int, int]]] = {
 }
 
 TRIGGER_SOURCES: list[tuple[str, str]] = [
-    ("bass", "Bass / Stopa (25–130 Hz)"),
+    ("bass", "Bass / Kick (25–130 Hz)"),
     ("sub_bass", "Sub-Bass / 808 (25–65 Hz)"),
-    ("kick_beat", "Uderzenie Bitu (Kick Onset)"),
-    ("low_mid", "Dolny Środek / Gitary (130–400 Hz)"),
-    ("vocals", "Wokal / Melodia (400–2400 Hz)"),
-    ("snare", "Werbel / Clap (2.4–5.5 kHz)"),
-    ("hihat", "Hi-Hat / Iskry (5.5–12 kHz)"),
-    ("drop", "Drop / Kulminacja"),
-    ("buildup", "Buildup / Narastanie"),
-    ("stereo_l", "Kanał Lewy (Stereo L)"),
-    ("stereo_r", "Kanał Prawy (Stereo R)"),
-    ("energy", "Energia całkowita utworu"),
+    ("kick_beat", "Beat Hit (Kick Onset)"),
+    ("low_mid", "Low-Mid / Guitars (130–400 Hz)"),
+    ("vocals", "Vocals / Melody (400–2400 Hz)"),
+    ("snare", "Snare / Clap (2.4–5.5 kHz)"),
+    ("hihat", "Hi-Hat / Sparkle (5.5–12 kHz)"),
+    ("drop", "Drop / Climax"),
+    ("buildup", "Buildup / Tension"),
+    ("stereo_l", "Left Channel (Stereo L)"),
+    ("stereo_r", "Right Channel (Stereo R)"),
+    ("energy", "Overall Track Energy"),
 ]
 
 MUSIC_ROLES = (
@@ -165,7 +165,7 @@ MUSIC_ROLES = (
     "hihat",
 )
 
-# Gotowe sceny choreograficzne (C4)
+# Built-in choreography scenes
 MUSIC_SCENES: dict[str, dict[str, Any]] = {
     "club_strobe": {
         "label": "Club / Strobe",
@@ -215,7 +215,7 @@ MUSIC_SCENES: dict[str, dict[str, Any]] = {
         },
     },
     "chill_smooth": {
-        "label": "Chill / Smooth (Zero migotania)",
+        "label": "Chill / Smooth (Zero Flicker)",
         "color_change_beats": 16,
         "strobe_enabled": False,
         "lights": {
@@ -309,7 +309,7 @@ MUSIC_SCENES: dict[str, dict[str, Any]] = {
         },
     },
     "room_wave": {
-        "label": "Room Wave (Fala w pokoju)",
+        "label": "Room Wave",
         "color_change_beats": 4,
         "strobe_enabled": False,
         "lights": {
@@ -386,7 +386,7 @@ class MusicLightOutput:
 
 
 class MusicSyncEngine:
-    """Koncertowy silnik Music Sync: 6-pasmowe FFT, dramaturgia, kontrast i reguły wyzwalaczy."""
+    """Concert-grade Music Sync engine: 6-band FFT, dynamics, contrast, and trigger rules."""
 
     def __init__(
         self,
@@ -404,7 +404,7 @@ class MusicSyncEngine:
         freqs = np.fft.rfftfreq(fft_size, d=1.0 / sample_rate)
         self._freqs = freqs.astype(np.float32)
 
-        # 6 precyzyjnych pasm muzycznych
+        # 6 precision musical frequency bands
         self._sub_mask = (freqs >= 25.0) & (freqs < 65.0)
         self._kick_mask = (freqs >= 65.0) & (freqs <= 130.0)
         self._low_mid_mask = (freqs > 130.0) & (freqs < 400.0)
@@ -415,7 +415,7 @@ class MusicSyncEngine:
         self._flux_high_mask = (freqs >= 2400.0) & (freqs <= 11000.0)
         self._stereo_mask = (freqs >= 40.0) & (freqs <= 2600.0)
 
-        # Realne logarytmiczne pasma widma FFT dla visualizera (24 mono + 16 stereo L/P)
+        # Real logarithmic FFT spectrum bins for the visualizer (24 mono + 16 stereo L/R)
         self._spec_slices_24 = self._build_log_slices(freqs, 24, 32.0, 14000.0)
         self._spec_slices_16 = self._build_log_slices(freqs, 16, 45.0, 12000.0)
         self._spec_tilt_24 = np.linspace(0.82, 1.55, 24, dtype=np.float32)
@@ -426,7 +426,7 @@ class MusicSyncEngine:
         self._spec_l = np.zeros(16, dtype=np.float32)
         self._spec_r = np.zeros(16, dtype=np.float32)
 
-        # Stan DSP i AGC per pasmo
+        # DSP and per-band AGC state
         self._prev_mag_low: np.ndarray | None = None
         self._prev_mag_high: np.ndarray | None = None
         self._flux_low_hist: deque[float] = deque(maxlen=42)
@@ -441,7 +441,7 @@ class MusicSyncEngine:
             "stereo": 0.08,
         }
 
-        # Licznik bitów, BPM i paleta
+        # Beat counter, BPM, and palette
         self.beat_count: int = 0
         self.palette_index: int = 0
         self._last_beat_ts: float = 0.0
@@ -454,7 +454,7 @@ class MusicSyncEngine:
         self._chase_direction: int = 1
         self._rule_flash_env: dict[str, float] = {}
 
-        # Dynamika utworu: silence / calm / buildup / pre_drop / drop
+        # Track dynamics: silence / calm / buildup / pre_drop / drop
         self.section: str = "silence"
         self._fast_energy: float = 0.0
         self._slow_energy: float = 0.0
@@ -463,7 +463,7 @@ class MusicSyncEngine:
         self._buildup_score: float = 0.0
         self._centroid_smooth: float = 0.35
 
-        # Stroboskop
+        # Strobe
         self._strobe_active_until: float = 0.0
         self._strobe_last_ts: float = 0.0
         self._strobe_timestamps: deque[float] = deque(maxlen=12)
@@ -472,13 +472,13 @@ class MusicSyncEngine:
         self.live_hold_strobe: bool = False
         self.live_blackout: bool = False
 
-        # Stan per lampa
+        # Per-light state
         self._env_val: dict[str, float] = {}
         self._ema_oklab: dict[str, np.ndarray] = {}
         self._last_sent_state: dict[str, ZoneState] = {}
         self._last_sent_ts: dict[str, float] = {}
 
-        # Telemetria dla WebUI
+        # Telemetry for WebUI
         self.telemetry: dict[str, Any] = {
             "active": False,
             "section": "silence",
@@ -539,7 +539,7 @@ class MusicSyncEngine:
             raw[i] = float(np.sqrt(np.mean(seg * seg))) if seg.size > 0 else 0.0
         weighted = raw * tilt
         if update_peaks:
-            # Szybki atak i łagodny opad AGC per pasmo + lekki udział globalnego szczytu
+            # Fast attack and gentle decay per-band AGC + global peak reference
             decayed = np.maximum(0.014, peaks * 0.990)
             updated = np.where(weighted > decayed, 0.72 * decayed + 0.28 * weighted, decayed)
             np.copyto(peaks, updated)
@@ -674,7 +674,7 @@ class MusicSyncEngine:
         self.cfg["strobe_enabled"] = scene["strobe_enabled"]
         existing_lights = self.cfg.get("lights") or {}
         new_lights = copy.deepcopy(scene["lights"])
-        # Zachowaj ewentualne dodatkowe lampy (np. 5. lampa) oraz ich custom_color / on_off_fx
+        # Preserve any extra fixtures (e.g., 5th light) along with their custom_color / on_off_fx
         for lid, prev_cfg in existing_lights.items():
             if lid not in new_lights and isinstance(prev_cfg, dict):
                 new_lights[lid] = copy.deepcopy(prev_cfg)
@@ -822,7 +822,7 @@ class MusicSyncEngine:
         contrast = float(np.clip(self.cfg.get("contrast_amount", 0.65), 0.0, 1.0))
         white_boost = float(np.clip(self.cfg.get("peak_white_boost", 0.35), 0.0, 1.0))
 
-        # 1. Analiza Stereo L/P FFT (6 pasm + Spectral Centroid)
+        # 1. Stereo L/R FFT analysis (6 bands + Spectral Centroid)
         n = min(len(pcm_l), len(pcm_r), self.fft_size)
         if n < self.fft_size:
             wl = np.pad(pcm_l, (self.fft_size - n, 0))
@@ -908,7 +908,7 @@ class MusicSyncEngine:
             lr_sum = raw_l + raw_r + 1e-6
             stereo_pan = float(np.clip((raw_r - raw_l) / lr_sum * 2.5, -1.0, 1.0))
 
-            # Jasność brzmienia (Spectral Centroid -> 0 = bas/ciepło, 1 = jasna góra)
+            # Sound brightness (Spectral Centroid -> 0 = warm bass, 1 = bright highs)
             mag_sum = float(np.sum(mag_m)) + 1e-6
             centroid_hz = float(np.sum(self._freqs * mag_m)) / mag_sum
             centroid_norm = float(np.clip((centroid_hz - 180.0) / 3600.0, 0.0, 1.0))
@@ -1003,7 +1003,7 @@ class MusicSyncEngine:
             elif now < self._drop_until and inst_energy > 0.44:
                 self._drop_until = max(self._drop_until, now + 1.2)
             elif self._buildup_score > 0.52 and inst_energy < 0.28 and bass < 0.22:
-                # Krótki oddech przed dropem (Pre-Drop Dip -> mocniejszy kontrast uderzenia)
+                # Brief breath before drop (Pre-Drop Dip -> stronger hit contrast)
                 self._pre_drop_until = max(self._pre_drop_until, now + 0.40)
 
             if now < self._drop_until:
@@ -1022,7 +1022,7 @@ class MusicSyncEngine:
                 self._buildup_score = max(0.0, self._buildup_score - 0.035)
                 self.section = "calm"
 
-        # Słownik sygnałów dla reguł użytkownika (Pasmo -> Lampa -> Kolor)
+        # Signal map for user trigger rules (Band -> Light -> Color)
         signals: dict[str, float] = {
             "bass": bass,
             "sub_bass": sub_bass,
@@ -1073,7 +1073,7 @@ class MusicSyncEngine:
                 self._strobe_timestamps.append(now)
             strobe_firing = now < self._strobe_active_until
 
-        # Kolory bieżącej palety
+        # Active palette colors
         palette_name = str(self.cfg.get("palette", "pure_white"))
         is_pure_white = palette_name == "pure_white"
         palette = self._active_palette()
@@ -1087,7 +1087,7 @@ class MusicSyncEngine:
             for lid in light_ids
             if enabled_map.get(lid, True) and self._get_light_music_cfg(lid).get("role") == "chase"
         ]
-        # W trakcie buildup fala przyspiesza 2x dla efektu narastania napięcia
+        # During buildup the chase wave runs 2x faster to build tension
         chase_step = self.beat_count * (2 if self.section == "buildup" else 1)
         chase_head = (
             (chase_step * self._chase_direction) % len(chase_ids) if chase_ids else 0
@@ -1136,7 +1136,7 @@ class MusicSyncEngine:
             target_level = 0.0
             target_rgb = c_primary
 
-            # 1) Sprawdź reguły użytkownika (Pasmo -> Lampa -> Kolor)
+            # 1) Check user trigger rules (Band -> Light -> Color)
             rule_hit = self._evaluate_rules_for_light(lid, signals, now, is_silent)
             if rule_hit is not None:
                 r_col, r_lvl, r_alpha, r_min, r_max, r_id, r_beh = rule_hit
@@ -1151,7 +1151,7 @@ class MusicSyncEngine:
                 if r_id not in active_rule_ids:
                     active_rule_ids.append(r_id)
             elif on_off_fx and role in ("strobe", "ping_pong_l", "ping_pong_r"):
-                # Tryb szybkiego WŁ/WYŁ dla Strobe i Ping-Pong (bez wysyłania zmian koloru)
+                # Fast ON/OFF toggle mode for Strobe and Ping-Pong (no color updates sent)
                 use_on_off_only = True
                 bypass_envelope = True
                 color_alpha = 1.0
@@ -1169,7 +1169,7 @@ class MusicSyncEngine:
                 target_level = 1.0 if is_on else 0.0
                 target_rgb = steady_rgb if is_on else (0, 0, 0)
             else:
-                # 2) Koncertowa choreografia z kontrastem fazowym i dramaturgią
+                # 2) Concert choreography with phase contrast and section dynamics
                 wave_spd = 1.2 if self.section == "drop" else 0.55
                 phase_wave = 0.5 + 0.5 * math.sin(now * wave_spd + idx * 1.35)
 
@@ -1177,7 +1177,7 @@ class MusicSyncEngine:
                     wash_mix = 0.45 * vocals + 0.35 * phase_wave + 0.20 * self._centroid_smooth
                     target_rgb = lerp_oklab_u8(c_primary, c_secondary, wash_mix)
                     base_wash = 0.26 + 0.58 * (0.55 * vocals + 0.25 * low_mid + 0.20 * bass)
-                    # W dropie tło lekko oddycha antyfazowo do stopy (negative space = efekt głębi)
+                    # During drops, wash breathes anti-phase to kick (negative space depth)
                     duck = 0.28 * contrast * self._beat_flash if self.section == "drop" else 0.0
                     target_level = base_wash * section_scale * (1.0 - duck)
                     color_alpha = 0.14
@@ -1251,7 +1251,7 @@ class MusicSyncEngine:
                         target_rgb = (255, 255, 255)
                         target_level = 1.0
                     elif self.section == "buildup" and self._buildup_score > 0.45:
-                        # Podczas kulminacji buildup stroboskop delikatnie tli się na krawędzi
+                        # Near buildup peak, strobe softly glimmers at the edge
                         target_rgb = c_accent
                         target_level = 0.22 * self._buildup_score * phase_wave
                     else:
@@ -1259,7 +1259,7 @@ class MusicSyncEngine:
                         target_level = 0.0
                     color_alpha = 1.0
 
-                # Opcjonalny stały kolor z własnej palety lub per-lamp custom_color
+                # Optional fixed color from custom palette or per-lamp custom_color
                 pal_ov = self._palette_light_override(lid)
                 raw_lamp_col = lcfg.get("custom_color")
                 if pal_ov is not None and not (role == "strobe" and strobe_firing):
@@ -1271,7 +1271,7 @@ class MusicSyncEngine:
                 ):
                     target_rgb = (int(raw_lamp_col[0]), int(raw_lamp_col[1]), int(raw_lamp_col[2]))
 
-                # Kinowy impact na 1. bicie dropu + beam white highlight na mocnych pikach
+                # Cinematic impact on 1st drop beat + beam white highlight on strong peaks
                 if not is_silent and not (role == "strobe" and not strobe_firing):
                     if self._drop_impact_flash > 0.30:
                         target_level = min(1.0, max(target_level, 0.85 * self._drop_impact_flash))
@@ -1290,7 +1290,7 @@ class MusicSyncEngine:
                             target_rgb, (255, 255, 255), 0.35 * white_boost * self._beat_flash
                         )
 
-                # Dynamiczne kształtowanie kontrastu (wyraźniejsze piki, głębsze dołki)
+                # Dynamic contrast shaping (sharper peaks, deeper valleys)
                 if contrast > 0.01 and not bypass_envelope and role != "wash":
                     gamma_c = 1.0 + 0.75 * contrast
                     target_level = float(max(0.0, min(1.0, target_level)) ** gamma_c)
@@ -1316,7 +1316,7 @@ class MusicSyncEngine:
                 )
                 continue
 
-            # Asymetryczna obwiednia Attack / Release
+            # Asymmetric Attack / Release envelope
             if bypass_envelope:
                 env = target_level
             else:
@@ -1334,7 +1334,7 @@ class MusicSyncEngine:
                 if floor_bri > 0:
                     bri = max(floor_bri, bri)
 
-            # Wygładzanie barwy w przestrzeni Oklab + balans bieli LED
+            # Oklab color smoothing + LED white balance
             target_lab = linear_to_oklab_vec(srgb_u8_to_linear_vec(target_rgb))
             if lid not in self._ema_oklab or color_alpha >= 0.99:
                 self._ema_oklab[lid] = target_lab

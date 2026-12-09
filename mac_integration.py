@@ -11,13 +11,13 @@ import objc
 logger = logging.getLogger(__name__)
 
 HOTKEY_LEGEND: list[dict[str, str]] = [
-    {"combo": "⌥⌘A", "action": "mode:ambient", "label": "Tryb Ambient (Ekran)"},
-    {"combo": "⌥⌘B", "action": "mode:bias", "label": "Tryb Bias Lighting"},
-    {"combo": "⌥⌘M", "action": "mode:music", "label": "Tryb Music Sync FFT"},
-    {"combo": "⌥⌘K", "action": "mode:accent", "label": "Tryb Motyw Wiodący"},
-    {"combo": "⌥⌘S", "action": "mode:scenes", "label": "Tryb Sceny OKLCH"},
-    {"combo": "⌥⌘F", "action": "freeze_accent", "label": "Zamroź / Odmroź motyw"},
-    {"combo": "⌥⌘P", "action": "toggle", "label": "Włącz / Wstrzymaj synchronizację"},
+    {"combo": "⌥⌘A", "action": "mode:ambient", "label": "Ambient Mode (Screen)"},
+    {"combo": "⌥⌘B", "action": "mode:bias", "label": "Bias Lighting Mode"},
+    {"combo": "⌥⌘M", "action": "mode:music", "label": "Music Sync FFT Mode"},
+    {"combo": "⌥⌘K", "action": "mode:accent", "label": "Dominant Accent Mode"},
+    {"combo": "⌥⌘S", "action": "mode:scenes", "label": "OKLCH Scenes Mode"},
+    {"combo": "⌥⌘F", "action": "freeze_accent", "label": "Freeze / Unfreeze Accent"},
+    {"combo": "⌥⌘P", "action": "toggle", "label": "Toggle / Pause Sync"},
 ]
 
 _HOTKEY_CHAR_MAP: dict[str, str] = {

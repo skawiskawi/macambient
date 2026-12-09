@@ -56,15 +56,15 @@ def compute_spatial_projection(
         norm_x = max(-1.0, min(1.0, dx / half_screen))
         if norm_x <= -0.25:
             x1, x2 = 0.0, zw
-            h_label = "Ekran L"
+            h_label = "Screen L"
         elif norm_x >= 0.25:
             x1, x2 = 1.0 - zw, 1.0
-            h_label = "Ekran P"
+            h_label = "Screen R"
         else:
             cx = 0.5 + norm_x * 0.25
             x1 = max(0.0, cx - zw * 0.65)
             x2 = min(1.0, cx + zw * 0.65)
-            h_label = "Ekran Śr"
+            h_label = "Screen Center"
 
         y1, y2 = _vertical_band(z, spread=0.88)
         return SpatialProjection(
@@ -86,8 +86,8 @@ def compute_spatial_projection(
         x1 = max(0.0, cx - width * 0.5)
         x2 = min(1.0, cx + width * 0.5)
         y1, y2 = _vertical_band(z, spread=0.72)
-        v_tag = "Góra" if z >= 0.72 else ("Dół" if z <= 0.28 else "Śr")
-        label = f"Tył / {v_tag}"
+        v_tag = "Top" if z >= 0.72 else ("Low" if z <= 0.28 else "Mid")
+        label = f"Back / {v_tag}"
         return SpatialProjection(
             zone=(round(x1, 3), round(y1, 3), round(x2, 3), round(y2, 3)),
             role_label=label,
@@ -108,21 +108,21 @@ def compute_spatial_projection(
 
     if cx <= 0.22:
         x1, x2 = 0.0, min(1.0, width)
-        side_label = "Bok L"
+        side_label = "Side L"
     elif cx >= 0.78:
         x1, x2 = max(0.0, 1.0 - width), 1.0
-        side_label = "Bok P"
+        side_label = "Side R"
     else:
         x1 = max(0.0, cx - width * 0.5)
         x2 = min(1.0, cx + width * 0.5)
-        side_label = "Przód"
+        side_label = "Front"
 
     y_spread = 0.65 if z >= 0.75 or z <= 0.25 else 0.84
     y1, y2 = _vertical_band(z, spread=y_spread)
     if z >= 0.78:
-        side_label = f"{side_label} / Sufit"
+        side_label = f"{side_label} / Ceiling"
     elif z <= 0.22:
-        side_label = f"{side_label} / Dół"
+        side_label = f"{side_label} / Low"
 
     smooth_scale = round(max(0.30, min(0.85, 0.80 - 0.40 * dist_norm)), 2)
     bri_scale = round(max(0.35, min(0.85, 0.80 - 0.30 * dist_norm)), 2)

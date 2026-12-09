@@ -53,7 +53,7 @@ class _StereoStreamDelegate(Foundation.NSObject, protocols=_SC_DELEGATE_PROTOCOL
 
 
 class MacStereoAudioCapture:
-    """Przechwytuje systemowy dźwięk stereo (L/P, 48 kHz) przez natywny ScreenCaptureKit."""
+    """Captures system stereo audio (L/R, 48 kHz) via native ScreenCaptureKit."""
 
     def __init__(self, sample_rate: int = 48000, buffer_size: int = 4096) -> None:
         self.sample_rate = int(sample_rate)
@@ -108,7 +108,7 @@ class MacStereoAudioCapture:
         with objc.autorelease_pool():
             displays = content.displays()
             if not displays:
-                raise RuntimeError("Brak aktywnego ekranu dla strumienia audio ScreenCaptureKit.")
+                raise RuntimeError("No active display found for ScreenCaptureKit audio stream.")
 
             sc_filter = ScreenCaptureKit.SCContentFilter.alloc().initWithDisplay_excludingWindows_(
                 displays[0], []
@@ -139,7 +139,7 @@ class MacStereoAudioCapture:
                 delegate, ScreenCaptureKit.SCStreamOutputTypeAudio, None, None
             )
             if not ok:
-                raise RuntimeError(f"Nie udało się podpiąć wyjścia audio SCStream: {err}")
+                raise RuntimeError(f"Failed to attach SCStream audio output: {err}")
 
             start_fut: asyncio.Future[bool] = loop.create_future()
 
@@ -270,7 +270,7 @@ class MacStereoAudioCapture:
             self.last_error = str(exc)
 
     def get_latest(self, n_samples: int = 2048) -> tuple[np.ndarray, np.ndarray]:
-        """Zwraca kopię ostatnich N próbek dla kanału lewego i prawego."""
+        """Returns a copy of the latest N samples for the left and right channels."""
         n = min(n_samples, self.buffer_size)
         now = time.monotonic()
         with self._lock:

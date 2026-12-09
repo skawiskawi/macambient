@@ -358,7 +358,7 @@ async def test_controller_udp_hs_quirk_atomic_save_and_profiles(tmp_path: Path) 
         ],
         app_rules=[
             AppProfileRule(
-                name="Kino",
+                name="Cinema",
                 match_bundle_ids=["com.colliderli.iina"],
                 mode="ambient",
                 preset="cinema_accent",
@@ -627,7 +627,7 @@ def test_music_8_palettes_custom_scene_and_trigger_rules(tmp_path: Path) -> None
     ctrl.save_custom_music_palette(
         {
             "id": "custom_stage",
-            "name": "Moja Scena",
+            "name": "My Scene",
             "colors": ["#ffffff", "#00ff88", "#0088ff", "#ff00aa"],
             "light_colors": {"monitor_left": "#00ff88"},
         },
@@ -999,7 +999,7 @@ def test_music_engine_real_multibin_stereo_spectrum() -> None:
     cfg = default_music_config()
     engine = MusicSyncEngine(cfg, {"gain_r": 1.0, "gain_g": 1.0, "gain_b": 1.0})
     t = np.arange(2048, dtype=np.float32) / 48000.0
-    # Lewy kanał: mocny bas 80 Hz; prawy kanał: wysoki ton 6000 Hz
+    # Left channel: strong 80 Hz bass; right channel: 6000 Hz high tone
     pcm_l = (0.55 * np.sin(2.0 * np.pi * 80.0 * t)).astype(np.float32)
     pcm_r = (0.55 * np.sin(2.0 * np.pi * 6000.0 * t)).astype(np.float32)
 
@@ -1012,12 +1012,12 @@ def test_music_engine_real_multibin_stereo_spectrum() -> None:
     assert len(spec) == 24
     assert len(spec_l) == 16
     assert len(spec_r) == 16
-    assert max(spec[:6]) > 35  # bas widoczny w dolnych pasmach
-    assert max(spec[16:]) > 35  # góra widoczna w górnych pasmach
-    assert max(spec_l[:5]) > max(spec_r[:5])  # bas po lewej
-    assert max(spec_r[11:]) > max(spec_l[11:])  # góra po prawej
+    assert max(spec[:6]) > 35  # bass visible in lower bins
+    assert max(spec[16:]) > 35  # highs visible in upper bins
+    assert max(spec_l[:5]) > max(spec_r[:5])  # bass on left channel
+    assert max(spec_r[11:]) > max(spec_l[11:])  # highs on right channel
 
-    # Po ciszy pasma płynnie wygasają
+    # Bins smoothly decay to silence
     zeros = np.zeros(2048, dtype=np.float32)
     for _ in range(15):
         engine.step(zeros, zeros, ["monitor_left"], {"monitor_left": True}, {})

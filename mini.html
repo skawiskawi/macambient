@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -139,7 +139,7 @@
     </div>
     <div class="row" style="gap:6px;">
       <span id="fpsPill" class="pill cyan">0 FPS</span>
-      <a class="link" href="/" target="_top">Pełny panel ↗</a>
+      <a class="link" href="/" target="_top">Full Dashboard ↗</a>
     </div>
   </div>
 
@@ -147,15 +147,15 @@
     <div class="orb-pair">
       <span id="orbL" class="orb"></span>
       <span id="orbR" class="orb"></span>
-      <span id="statusTxt" style="font-size:12px;color:var(--muted);">Łączenie...</span>
+      <span id="statusTxt" style="font-size:12px;color:var(--muted);">Connecting...</span>
     </div>
     <button id="powerBtn" class="cta" onclick="send({action:'toggle'})">ON</button>
   </div>
 
   <div id="overrideBar" class="panel hidden" style="border-color:rgba(253,181,42,0.45);">
     <div class="row">
-      <span id="overrideTxt" style="font-size:11.5px;color:var(--warn);">Override aktywny</span>
-      <button onclick="send({action:'clear_override'})" style="padding:4px 8px;font-size:11px;">Przejmij</button>
+      <span id="overrideTxt" style="font-size:11.5px;color:var(--warn);">Override active</span>
+      <button onclick="send({action:'clear_override'})" style="padding:4px 8px;font-size:11px;">Resume</button>
     </div>
   </div>
 
@@ -163,17 +163,17 @@
     <button id="m_ambient" class="mode-btn" onclick="send({action:'set_mode',mode:'ambient'})">Ambient</button>
     <button id="m_bias" class="mode-btn" onclick="send({action:'set_mode',mode:'bias'})">Bias</button>
     <button id="m_music" class="mode-btn" onclick="send({action:'set_mode',mode:'music'})">Music</button>
-    <button id="m_accent" class="mode-btn" onclick="send({action:'set_mode',mode:'accent'})">Motyw</button>
-    <button id="m_scenes" class="mode-btn" onclick="send({action:'set_mode',mode:'scenes'})">Sceny</button>
+    <button id="m_accent" class="mode-btn" onclick="send({action:'set_mode',mode:'accent'})">Accent</button>
+    <button id="m_scenes" class="mode-btn" onclick="send({action:'set_mode',mode:'scenes'})">Scenes</button>
   </div>
 
   <div id="ctxAmbient" class="panel hidden">
-    <div class="panel-title">Presety Ambient</div>
+    <div class="panel-title">Ambient Presets</div>
     <div class="grid-2">
-      <button class="chip" onclick="send({action:'preset',name:'natural'})">Wierny</button>
-      <button class="chip" onclick="send({action:'preset',name:'cinema_accent'})">Kino Akcent</button>
-      <button class="chip" onclick="send({action:'preset',name:'game'})">Gra</button>
-      <button class="chip" onclick="send({action:'preset',name:'relax'})">Relaks</button>
+      <button class="chip" onclick="send({action:'preset',name:'natural'})">Natural</button>
+      <button class="chip" onclick="send({action:'preset',name:'cinema_accent'})">Cinema Accent</button>
+      <button class="chip" onclick="send({action:'preset',name:'game'})">Game</button>
+      <button class="chip" onclick="send({action:'preset',name:'relax'})">Relax</button>
     </div>
   </div>
 
@@ -188,26 +188,26 @@
         onpointerup="send({action:'music_fx',fx:'hold_strobe',value:false})"
         onpointerleave="send({action:'music_fx',fx:'hold_strobe',value:false})">Strobe</button>
       <button id="miniBlackout" onclick="send({action:'music_fx',fx:'blackout'})">Blackout</button>
-      <button onclick="send({action:'music_fx',fx:'next_color'})">Kolor ↻</button>
+      <button onclick="send({action:'music_fx',fx:'next_color'})">Color ↻</button>
     </div>
     <div id="miniTrack" style="font-size:11px;color:var(--muted);"></div>
   </div>
 
   <div id="ctxAccent" class="panel hidden">
     <div class="row">
-      <span class="panel-title">Motyw OKLCH</span>
-      <button id="miniFreezeBtn" onclick="send({action:'toggle_freeze_accent'})">Zamroź kolor</button>
+      <span class="panel-title">Accent OKLCH</span>
+      <button id="miniFreezeBtn" onclick="send({action:'toggle_freeze_accent'})">Freeze Color</button>
     </div>
   </div>
 
   <div id="ctxScenes" class="panel hidden">
-    <div class="panel-title">Sceny proceduralne OKLCH</div>
+    <div class="panel-title">Procedural OKLCH Scenes</div>
     <div class="grid-3">
-      <button id="sc_fireplace" class="chip" onclick="pickScene('fireplace')">Kominek</button>
-      <button id="sc_aurora" class="chip" onclick="pickScene('aurora')">Zorza</button>
+      <button id="sc_fireplace" class="chip" onclick="pickScene('fireplace')">Fireplace</button>
+      <button id="sc_aurora" class="chip" onclick="pickScene('aurora')">Aurora</button>
       <button id="sc_ocean" class="chip" onclick="pickScene('ocean')">Ocean</button>
-      <button id="sc_storm" class="chip" onclick="pickScene('storm')">Burza</button>
-      <button id="sc_sunrise" class="chip" onclick="pickScene('sunrise')">Wschód</button>
+      <button id="sc_storm" class="chip" onclick="pickScene('storm')">Storm</button>
+      <button id="sc_sunrise" class="chip" onclick="pickScene('sunrise')">Sunrise</button>
       <button id="sc_cyberpunk" class="chip" onclick="pickScene('cyberpunk')">Cyber</button>
     </div>
   </div>
@@ -217,12 +217,12 @@
       <div>
         <div class="panel-title">Pomodoro & Alert</div>
         <span id="pomoTime" class="pomo-time">25:00</span>
-        <span id="pomoPhase" class="pill" style="margin-left:6px;">Gotowy</span>
+        <span id="pomoPhase" class="pill" style="margin-left:6px;">Ready</span>
       </div>
       <div class="row" style="gap:5px;">
         <button id="pomoToggle" onclick="togglePomo()">Start</button>
         <button onclick="send({action:'pomodoro',cmd:'reset'})">↺</button>
-        <button onclick="send({action:'flash_alert',color:'#00c2ff',pattern:'pulse'})" title="Wyślij puls alertu">⚡</button>
+        <button onclick="send({action:'flash_alert',color:'#00c2ff',pattern:'pulse'})" title="Send alert pulse">⚡</button>
       </div>
     </div>
   </div>
@@ -272,7 +272,7 @@ function render(s) {
   document.getElementById("fpsPill").textContent =
     s.mode === "bias" ? `${s.bias_active_kelvin}K` : `${(s.actual_fps || 0).toFixed(1)} FPS`;
   document.getElementById("statusTxt").textContent =
-    s.active_app_profile ? `Profil: ${s.active_app_profile}` : (s.enabled ? `Tryb: ${s.mode}` : "Wstrzymany");
+    s.active_app_profile ? `Profile: ${s.active_app_profile}` : (s.enabled ? `Mode: ${s.mode}` : "Paused");
 
   paintOrb("orbL", s.enabled && s.left.enabled && s.left.brightness > 0, s.left.rgb);
   paintOrb("orbR", s.enabled && s.right.enabled && s.right.brightness > 0, s.right.rgb);
@@ -303,7 +303,7 @@ function render(s) {
   }
   if (s.accent_telemetry) {
     document.getElementById("miniFreezeBtn").textContent =
-      s.accent_telemetry.frozen_rgb ? "Odmroź kolor ✕" : "Zamroź kolor";
+      s.accent_telemetry.frozen_rgb ? "Unfreeze Color ✕" : "Freeze Color";
   }
   if (s.scene_settings) {
     for (const sc of ["fireplace", "aurora", "ocean", "storm", "sunrise", "cyberpunk"]) {
@@ -314,9 +314,9 @@ function render(s) {
   if (s.pomodoro) {
     pomoRunning = Boolean(s.pomodoro.running);
     document.getElementById("pomoTime").textContent = fmtSec(s.pomodoro.remaining_sec || 0);
-    const phMap = { idle: "Gotowy", work: "Praca", break: "Przerwa" };
+    const phMap = { idle: "Ready", work: "Focus", break: "Break" };
     document.getElementById("pomoPhase").textContent = phMap[s.pomodoro.phase] || s.pomodoro.phase;
-    document.getElementById("pomoToggle").textContent = pomoRunning ? "Pauza" : "Start";
+    document.getElementById("pomoToggle").textContent = pomoRunning ? "Pause" : "Start";
   }
 }
 

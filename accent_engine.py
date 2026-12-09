@@ -1,12 +1,12 @@
 """
-Accent / Theme Engine (OKLCH) dla mac-ha-ambient.
-Wyciąga motyw wiodący nawet z małych, kontrastowych obiektów na ciemnym tle
-(np. żółta strzałka na czarnym tle) z pełną obsługą:
-1. Dwukolorowej harmonii (Primary + Secondary: single / dual_frame / analogous / complementary)
-2. Maski UI (pasek menu macOS, Dock, opcjonalne narożniki HUD) + filtra spójności przestrzennej
-3. Dark-Scene Mood Scaling (niezależna jasność w ciemnych scenach)
-4. Detekcji cięcia sceny (Instant Scene-Cut Snap) + histerezy barwy
-5. Listy 4 kandydatów do Live Color Radar + zamrażania wybranego koloru
+Accent / Theme Engine (OKLCH) for Mac Ambient Light.
+Extracts the dominant accent color even from small, high-contrast elements on dark backgrounds
+(e.g., a yellow arrow on a black screen) with full support for:
+1. Two-color harmony (Primary + Secondary: single / dual_frame / analogous / complementary)
+2. UI masking (macOS menu bar, Dock, optional HUD corners) + spatial coherence filter
+3. Dark-Scene Mood Scaling (independent brightness in dark scenes)
+4. Instant Scene-Cut Snap detection + color hysteresis
+5. Top 4 candidates for Live Color Radar + color freeze
 """
 
 from __future__ import annotations
@@ -173,7 +173,7 @@ class AccentSettings:
 
 
 class AccentEngine:
-    """Silnik trybu Motyw Wiodący (Theme / Accent)."""
+    """Dominant Accent / Theme mode engine (OKLCH)."""
 
     def __init__(self, settings: AccentSettings | None = None) -> None:
         self.settings = settings or AccentSettings()

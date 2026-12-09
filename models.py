@@ -166,7 +166,7 @@ class LightFixtureConfig(BaseModel):
     led_count: int = Field(default=1, ge=1, le=1024)
     udp_reverse: bool = False
     role: LightRole = "ambient"
-    role_label: str = "Pokój"
+    role_label: str = "Room"
     enabled: bool = True
     x_cm: float = Field(default=180.0, ge=0.0)
     y_cm: float = Field(default=115.0, ge=0.0)
@@ -531,10 +531,10 @@ def default_lights() -> list[LightFixtureConfig]:
     return [
         LightFixtureConfig(
             id="monitor_left",
-            name="Monitor Lewa",
-            entity_id="light.pokoj_ambientl",
+            name="Monitor Left",
+            entity_id="light.desk_left",
             role="monitor",
-            role_label="Ekran L",
+            role_label="Screen L",
             x_cm=37.0,
             y_cm=46.0,
             height_z=0.45,
@@ -549,10 +549,10 @@ def default_lights() -> list[LightFixtureConfig]:
         ),
         LightFixtureConfig(
             id="monitor_right",
-            name="Monitor Prawa",
-            entity_id="light.pokoj_ambientr",
+            name="Monitor Right",
+            entity_id="light.desk_right",
             role="monitor",
-            role_label="Ekran P",
+            role_label="Screen R",
             x_cm=95.0,
             y_cm=46.0,
             height_z=0.45,
@@ -567,10 +567,10 @@ def default_lights() -> list[LightFixtureConfig]:
         ),
         LightFixtureConfig(
             id="room_right",
-            name="Lampa Prawa",
-            entity_id="light.pokoj_lampa",
+            name="Side Lamp",
+            entity_id="light.room_side",
             role="ambient",
-            role_label="Bok P",
+            role_label="Side R",
             x_cm=342.0,
             y_cm=56.0,
             height_z=0.55,
@@ -585,10 +585,10 @@ def default_lights() -> list[LightFixtureConfig]:
         ),
         LightFixtureConfig(
             id="room_back_top",
-            name="Lampka Nocna",
-            entity_id="light.pokoj_lampka_nocna",
+            name="Back Lamp",
+            entity_id="light.room_back",
             role="ambient",
-            role_label="Tył / Góra",
+            role_label="Back / Top",
             x_cm=128.0,
             y_cm=208.0,
             height_z=0.88,
@@ -693,16 +693,16 @@ def _migrate_legacy_lights(raw: dict[str, Any]) -> list[dict[str, Any]]:
     left_m = _as_dict(mon_raw.get("left"))
     right_m = _as_dict(mon_raw.get("right"))
 
-    left_ent = str(ha_raw.get("left_light", "light.pokoj_ambientl"))
-    right_ent = str(ha_raw.get("right_light", "light.pokoj_ambientr"))
+    left_ent = str(ha_raw.get("left_light", "light.desk_left"))
+    right_ent = str(ha_raw.get("right_light", "light.desk_right"))
 
     migrated: list[dict[str, Any]] = [
         {
             "id": "monitor_left",
-            "name": "Monitor Lewa",
+            "name": "Monitor Left",
             "entity_id": left_ent,
             "role": "monitor",
-            "role_label": "Ekran L",
+            "role_label": "Screen L",
             "enabled": bool(left_m.get("enabled", True)),
             "x_cm": 37.0,
             "y_cm": 46.0,
@@ -722,10 +722,10 @@ def _migrate_legacy_lights(raw: dict[str, Any]) -> list[dict[str, Any]]:
         },
         {
             "id": "monitor_right",
-            "name": "Monitor Prawa",
+            "name": "Monitor Right",
             "entity_id": right_ent,
             "role": "monitor",
-            "role_label": "Ekran P",
+            "role_label": "Screen R",
             "enabled": bool(right_m.get("enabled", True)),
             "x_cm": 95.0,
             "y_cm": 46.0,

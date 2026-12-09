@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -891,7 +891,7 @@
   .choreo-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   .choreo-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 
-  /* PODSTRONA BIAS & KALIBRACJA PODGLĄDY */
+  /* BIAS & CALIBRATION PREVIEW */
   .kelvin-bar {
     height: 10px;
     border-radius: 99px;
@@ -1291,7 +1291,7 @@
     padding: 0 20px;
   }
 
-  /* #1 HOVER STEROWANIE NA OKŁADCE + PASEK POSTĘPU */
+  /* #1 COVER HOVER PLAYBACK CONTROLS + PROGRESS BAR */
   .cover-hover-controls {
     position: absolute;
     inset: 0;
@@ -1368,7 +1368,7 @@
     border-width: 1.5px !important;
   }
 
-  /* #4 INTERAKTYWNE KÓŁKA ŚWIATEŁ + TOOLTIP + POPOVER */
+  /* #4 INTERACTIVE LIGHT DOTS + TOOLTIP + POPOVER */
   .music-dots-wrap {
     position: relative;
     z-index: 5;
@@ -1425,7 +1425,7 @@
     gap: 6px;
   }
 
-  /* #2 TRYB PEŁNOEKRANOWY MUSIC SYNC */
+  /* #2 MUSIC SYNC FULLSCREEN MODE */
   body.music-fullscreen { padding: 0; overflow: hidden; }
   body.music-fullscreen .sidebar,
   body.music-fullscreen .page-header,
@@ -1487,7 +1487,7 @@
   }
   .music-advanced-panel.hidden { display: none !important; }
 
-  /* 8 PALET KOLORYSTYCZNYCH + EDYTOR + MATRYCA REGUŁ */
+  /* COLOR SCENES + EDITOR + TRIGGER RULES MATRIX */
   .palette-cards-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
@@ -1686,7 +1686,7 @@
   }
 
   /* =========================================================
-     SPLASH SCREEN (ANIMACJA LOGO PRZY ŁADOWANIU STRONY)
+     SPLASH SCREEN (CENTERED LOGO LAUNCH ANIMATION)
      ========================================================= */
   body.is-loading { overflow: hidden; }
   body.is-loading .app-frame,
@@ -1855,7 +1855,7 @@
   }
 
   /* =========================================================
-     PODSTRONA 1: ŚWIATŁA (BEZPOŚREDNIE STEROWANIE)
+     PAGE 1: LIGHTS (DIRECT MANUAL CONTROL)
      ========================================================= */
   .lights-hub-grid {
     display: grid;
@@ -1959,8 +1959,8 @@
 </head>
 <body class="is-loading">
 
-<!-- FULLSCREEN ANIMACJA LOGO PRZY ŁADOWANIU -->
-<div id="splashScreen" class="splash-screen" role="status" aria-label="Ładowanie MacAmbient">
+<!-- FULLSCREEN LAUNCH LOGO ANIMATION -->
+<div id="splashScreen" class="splash-screen" role="status" aria-label="Loading MacAmbient">
   <div class="splash-stage">
     <div class="splash-aura" aria-hidden="true"></div>
     <div class="splash-ring r1" aria-hidden="true"></div>
@@ -1984,8 +1984,8 @@
 </div>
 
 <div class="app-frame">
-  <!-- LEWY SIDEBAR -->
-  <aside class="sidebar" aria-label="Nawigacja główna">
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar" aria-label="Main navigation">
     <div class="brand-row">
       <div class="brand-mark">
         <div class="logo-badge" aria-hidden="true">
@@ -1999,26 +1999,26 @@
 
     <div class="search-box" id="searchBoxWrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      <input id="lampFilter" class="search-input" type="search" autocomplete="off" placeholder="Szukaj lampy..." oninput="filterLamps(this.value)" onfocus="openRecentSearches()" onkeydown="handleSearchKeydown(event)" onchange="commitRecentSearch(this.value)">
-      <div id="recentSearchesPop" class="recent-search-pop hidden" role="listbox" aria-label="Ostatnio wyszukiwane"></div>
+      <input id="lampFilter" class="search-input" type="search" autocomplete="off" placeholder="Search lights..." oninput="filterLamps(this.value)" onfocus="openRecentSearches()" onkeydown="handleSearchKeydown(event)" onchange="commitRecentSearch(this.value)">
+      <div id="recentSearchesPop" class="recent-search-pop hidden" role="listbox" aria-label="Recent searches"></div>
     </div>
 
-    <nav class="nav-group" aria-label="Podstrony">
-      <!-- 1. ŚWIATŁA -->
-      <div class="nav-label">1 · Światła</div>
+    <nav class="nav-group" aria-label="Pages">
+      <!-- 1. LIGHTS -->
+      <div class="nav-label">1 · Lights</div>
       <button id="nav-lights" class="nav-item active" onclick="navigate('lights')">
         <span class="nav-item-left">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-          Światła
+          Lights
         </span>
         <span id="navLightsCount" class="pill cyan num" style="font-size:10px;">5</span>
       </button>
       <div class="nav-sub">
         <button id="nav-room" class="nav-sub-btn" onclick="navigate('room')">
-          <span>Mapa pokoju 2.5D</span>
+          <span>2.5D Room Map</span>
         </button>
         <button id="nav-calibration" class="nav-sub-btn" onclick="navigate('calibration')">
-          <span>Kalibracja LED</span>
+          <span>LED Calibration</span>
         </button>
       </div>
 
@@ -2032,27 +2032,27 @@
       </button>
       <div class="nav-sub">
         <button id="nav-ambient" class="nav-sub-btn" onclick="navigate('ambient')">
-          <span>Ambient Ekranu</span>
-          <span class="mode-dot" title="Aktywny tryb"></span>
+          <span>Screen Ambient</span>
+          <span class="mode-dot" title="Active mode"></span>
         </button>
         <button id="nav-bias" class="nav-sub-btn" onclick="navigate('bias')">
           <span>Bias Lighting</span>
-          <span class="mode-dot" title="Aktywny tryb"></span>
+          <span class="mode-dot" title="Active mode"></span>
         </button>
         <button id="nav-accent" class="nav-sub-btn" onclick="navigate('accent')">
-          <span>Motyw Wiodący</span>
-          <span class="mode-dot" title="Aktywny tryb"></span>
+          <span>Dominant Accent</span>
+          <span class="mode-dot" title="Active mode"></span>
         </button>
         <button id="nav-scenes" class="nav-sub-btn" onclick="navigate('scenes')">
-          <span>Sceny i Fokus</span>
-          <span class="mode-dot" title="Aktywny tryb"></span>
+          <span>Scenes & Focus</span>
+          <span class="mode-dot" title="Active mode"></span>
         </button>
         <button id="nav-zones" class="nav-sub-btn" onclick="navigate('zones')">
-          <span>Strefy i reakcja</span>
+          <span>Zones & Response</span>
           <span id="navZonesCount" class="pill cyan num" style="font-size:10px;">5</span>
         </button>
         <button id="nav-profiles" class="nav-sub-btn" onclick="navigate('profiles')">
-          <span>Auto-Profile</span>
+          <span>Auto-Profiles</span>
         </button>
       </div>
 
@@ -2063,60 +2063,60 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4"/><path d="M8 18V6"/><path d="M12 21V3"/><path d="M16 17V7"/><path d="M20 13v-2"/></svg>
           Music Sync
         </span>
-        <span class="mode-dot" title="Aktywny tryb Music Sync"></span>
+        <span class="mode-dot" title="Active Music Sync mode"></span>
       </button>
     </nav>
 
     <div class="sidebar-footer">
-      <div class="avatar-glow">PS</div>
+      <div class="avatar-glow">MA</div>
       <div class="profile-meta">
-        <strong>Paweł</strong>
+        <strong>MacAmbient</strong>
         <span id="sidebarStatus" class="num">macOS · Home Assistant</span>
       </div>
     </div>
   </aside>
 
-  <!-- GŁÓWNY OBSZAR ROBOCZY -->
+  <!-- MAIN WORKSPACE -->
   <main class="workspace">
     <header class="page-header">
       <div class="page-title">
-        <h1 id="pageTitle">Światła</h1>
-        <p id="pageSubtitle">Sterowanie kolorami, bielą i jasnością lamp</p>
+        <h1 id="pageTitle">Lights</h1>
+        <p id="pageSubtitle">Direct color, white temperature, and brightness control</p>
       </div>
       <div class="header-actions">
-        <span id="activeProfileBadge" class="pill cyan hidden">Profil: --</span>
-        <span id="sunElevBadge" class="pill hidden">Słońce: --°</span>
-        <button class="btn" onclick="openMiniWindow()" title="Otwórz kompaktowy kontroler">Mini ↗</button>
-        <button class="btn" onclick="saveConfig()" title="Zmiany zapisują się automatycznie — wymuś natychmiastowy zapis">Zapisz</button>
-        <button id="toggleBtn" class="btn btn-cta" aria-pressed="true">Synchronizacja: ON</button>
+        <span id="activeProfileBadge" class="pill cyan hidden">Profile: --</span>
+        <span id="sunElevBadge" class="pill hidden">Sun: --°</span>
+        <button class="btn" onclick="openMiniWindow()" title="Open compact controller">Mini ↗</button>
+        <button class="btn" onclick="saveConfig()" title="Changes auto-save — click to force immediate save">Save</button>
+        <button id="toggleBtn" class="btn btn-cta" aria-pressed="true">Sync: ON</button>
       </div>
     </header>
 
     <div id="errorBanner" class="error-banner hidden" role="alert"></div>
     <div id="overrideBanner" class="override-banner hidden" role="status">
-      <span id="overrideBannerText">Sterowanie ręczne aktywne</span>
-      <button class="btn btn-sm" onclick="clearOverride(null)">Wróć do synchronizacji</button>
+      <span id="overrideBannerText">Manual override active</span>
+      <button class="btn btn-sm" onclick="clearOverride(null)">Resume Sync</button>
     </div>
 
     <!-- ==========================================
-         PODSTRONA 1: ŚWIATŁA (STEROWANIE RĘCZNE I SZYBKIE SCENY)
+         PAGE 1: LIGHTS (MANUAL CONTROL & QUICK MOODS)
          ========================================== -->
-    <section id="page-lights" class="page-view active" aria-label="Centrum Świateł">
+    <section id="page-lights" class="page-view active" aria-label="Lights Hub">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Wszystkie światła</h3>
+            <h3 class="deck-title">All Lights</h3>
           </div>
           <div class="btn-cluster">
-            <span id="lightsOnlineSummary" class="pill cyan num">5 lamp</span>
-            <button class="btn btn-sm btn-cta" onclick="allLightsPower(true)">Wszystkie WŁ</button>
-            <button class="btn btn-sm btn-danger" onclick="allLightsPower(false)">Wszystkie WYŁ</button>
+            <span id="lightsOnlineSummary" class="pill cyan num">5 lights</span>
+            <button class="btn btn-sm btn-cta" onclick="allLightsPower(true)">All ON</button>
+            <button class="btn btn-sm btn-danger" onclick="allLightsPower(false)">All OFF</button>
           </div>
         </div>
         <div class="btn-cluster">
-          <button class="btn btn-sm" onclick="applyManualMood('warm_relax')">Ciepły · 2700K</button>
-          <button class="btn btn-sm" onclick="applyManualMood('work_neutral')">Praca · 4200K</button>
-          <button class="btn btn-sm" onclick="applyManualMood('studio_d65')">Dzienny · 6500K</button>
+          <button class="btn btn-sm" onclick="applyManualMood('warm_relax')">Warm · 2700K</button>
+          <button class="btn btn-sm" onclick="applyManualMood('work_neutral')">Work · 4200K</button>
+          <button class="btn btn-sm" onclick="applyManualMood('studio_d65')">Daylight · 6500K</button>
           <button class="btn btn-sm" onclick="applyManualMood('neon_chill')">Neon</button>
         </div>
       </div>
@@ -2125,15 +2125,15 @@
     </section>
 
     <!-- ==========================================
-         PODSTRONA 2: AMBIENT LIGHT (PRZEGLĄD I TELEMETRIA 60 FPS)
+         PAGE 2: AMBIENT LIGHT (OVERVIEW & 60 FPS TELEMETRY)
          ========================================== -->
-    <section id="page-dashboard" class="page-view" aria-label="Ambient Light — Przegląd">
+    <section id="page-dashboard" class="page-view" aria-label="Ambient Light Overview">
       <div class="kpi-grid">
         <div class="glass-card kpi-card">
           <div class="kpi-top">
             <span class="kpi-label">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
-              Aktywne lampy
+              Active Lights
             </span>
           </div>
           <div class="kpi-bottom">
@@ -2146,7 +2146,7 @@
           <div class="kpi-top">
             <span class="kpi-label">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-              Taktowanie silnika
+              Engine Rate
             </span>
           </div>
           <div class="kpi-bottom">
@@ -2159,12 +2159,12 @@
           <div class="kpi-top">
             <span class="kpi-label">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
-              Średnia jasność
+              Average Brightness
             </span>
           </div>
           <div class="kpi-bottom">
             <span id="kpiAvgBri" class="kpi-value num">68%</span>
-            <span id="cropStatus" class="pill magenta">Pasy: brak</span>
+            <span id="cropStatus" class="pill magenta">Bars: none</span>
           </div>
         </div>
 
@@ -2176,7 +2176,7 @@
             </span>
           </div>
           <div class="kpi-bottom">
-            <span id="kpiHaText" class="kpi-value" style="font-size:19px;">Połączono</span>
+            <span id="kpiHaText" class="kpi-value" style="font-size:19px;">Connected</span>
             <span id="haStatus" class="pill ok">WS</span>
           </div>
         </div>
@@ -2186,23 +2186,23 @@
         <div class="glass-card chart-card">
           <div class="card-head">
             <div>
-              <div class="card-eyebrow">Dynamika oświetlenia</div>
+              <div class="card-eyebrow">Lighting Dynamics</div>
               <div class="card-big-stat">
-                <strong id="heroHeadline">Ambient Ekranu</strong>
-                <span id="heroStatusPill" class="pill ok">AKTYWNY</span>
+                <strong id="heroHeadline">Screen Ambient</strong>
+                <span id="heroStatusPill" class="pill ok">ACTIVE</span>
               </div>
             </div>
 
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:14px;">
               <div class="legend-row">
-                <span class="legend-item"><span class="legend-dot" style="background:var(--magenta);box-shadow:0 0 8px var(--magenta);"></span>Lewa / Kick</span>
-                <span class="legend-item"><span class="legend-dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan);"></span>Prawa / Wokal</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--magenta);box-shadow:0 0 8px var(--magenta);"></span>Left / Kick</span>
+                <span class="legend-item"><span class="legend-dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan);"></span>Right / Vocals</span>
               </div>
               <div class="mode-pills" role="tablist">
                 <button id="modeAmbient" class="mode-pill active" role="tab" onclick="setMode('ambient')">Ambient</button>
                 <button id="modeBias" class="mode-pill" role="tab" onclick="setMode('bias')">Bias</button>
-                <button id="modeAccent" class="mode-pill" role="tab" onclick="setMode('accent')">Motyw</button>
-                <button id="modeScenes" class="mode-pill" role="tab" onclick="setMode('scenes')">Sceny</button>
+                <button id="modeAccent" class="mode-pill" role="tab" onclick="setMode('accent')">Accent</button>
+                <button id="modeScenes" class="mode-pill" role="tab" onclick="setMode('scenes')">Scenes</button>
               </div>
             </div>
           </div>
@@ -2214,7 +2214,7 @@
                 <span id="calloutValue" class="num">L(37,99,235) · R(0,194,255)</span>
                 <span class="pill ok">60 FPS</span>
               </div>
-              <span id="calloutSub" class="floating-callout-sub">Oklab EMA · Płynna interpolacja</span>
+              <span id="calloutSub" class="floating-callout-sub">Oklab EMA · Smooth Interpolation</span>
             </div>
           </div>
 
@@ -2222,14 +2222,14 @@
             <div class="edge-channel">
               <span id="orbEdgeL" class="glow-orb"></span>
               <div class="channel-meta">
-                <strong>Monitor Lewa</strong>
+                <strong>Monitor Left</strong>
                 <span id="lblL" class="num">L: 0, 0, 0 (0)</span>
               </div>
             </div>
-            <span id="stripCenterTag" class="pill magenta num">16:9 · PEŁNY KADR</span>
+            <span id="stripCenterTag" class="pill magenta num">16:9 · FULL FRAME</span>
             <div class="edge-channel right">
               <div class="channel-meta">
-                <strong>Monitor Prawa</strong>
+                <strong>Monitor Right</strong>
                 <span id="lblR" class="num">R: 0, 0, 0 (0)</span>
               </div>
               <span id="orbEdgeR" class="glow-orb"></span>
@@ -2241,29 +2241,29 @@
           <div class="glass-card mini-chart-card">
             <div class="card-head">
               <div>
-                <div class="card-eyebrow">Rozkład energii stref & pasm</div>
+                <div class="card-eyebrow">Zone & Band Energy</div>
                 <div class="card-big-stat">
-                  <strong id="barsStat" class="num">5 stref</strong>
-                  <span id="mSectionBadge" class="pill ok">SYNK</span>
+                  <strong id="barsStat" class="num">5 zones</strong>
+                  <span id="mSectionBadge" class="pill ok">SYNC</span>
                 </div>
               </div>
-              <span id="mBeatBadge" class="pill cyan num">Bit 1/8</span>
+              <span id="mBeatBadge" class="pill cyan num">Beat 1/8</span>
             </div>
             <div class="mini-canvas-wrap">
               <canvas id="barsCanvas"></canvas>
             </div>
             <div class="mini-card-foot">
-              <span id="barsFootMeta" class="num">L · P · Okno · Nocna · Mood</span>
-              <button class="link-btn" onclick="navigate('music')">Otwórz Music Sync →</button>
+              <span id="barsFootMeta" class="num">L · R · Side · Back · Mood</span>
+              <button class="link-btn" onclick="navigate('music')">Open Music Sync →</button>
             </div>
           </div>
 
           <div class="glass-card mini-chart-card">
             <div class="card-head">
               <div>
-                <div class="card-eyebrow">Płynność strumienia ekranu</div>
+                <div class="card-eyebrow">Screen Stream Smoothness</div>
                 <div class="card-big-stat">
-                  <strong id="sparkStat" class="num">68% mocy</strong>
+                  <strong id="sparkStat" class="num">68% output</strong>
                   <span class="pill ok"><span class="live-dot"></span>Live</span>
                 </div>
               </div>
@@ -2272,98 +2272,98 @@
               <canvas id="sparkCanvas"></canvas>
             </div>
             <div class="mini-card-foot">
-              <button class="link-btn" onclick="navigate('lights')">Otwórz panel Światła →</button>
+              <button class="link-btn" onclick="navigate('lights')">Open Lights Panel →</button>
               <span id="mStereoTxt" class="num">0 / 0</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Szybki podgląd i przełączanie lamp na Dashboardzie -->
+      <!-- Quick light overview and toggle on Dashboard -->
       <div class="glass-card deck-card" style="padding:18px 20px;gap:14px;">
         <div class="deck-header" style="padding-bottom:10px;">
           <div>
-            <h3 class="deck-title">Status stref</h3>
+            <h3 class="deck-title">Zone Status</h3>
           </div>
-          <button class="link-btn" onclick="navigate('zones')">Zarządzaj strefami →</button>
+          <button class="link-btn" onclick="navigate('zones')">Manage Zones →</button>
         </div>
         <div id="quickLampsGrid" class="quick-lamps-grid"></div>
       </div>
     </section>
 
     <!-- ==========================================
-         PODSTRONA 2: AMBIENT EKRANU
+         PAGE: SCREEN AMBIENT
          ========================================== -->
-    <section id="page-ambient" class="page-view" aria-label="Ustawienia Ambient">
+    <section id="page-ambient" class="page-view" aria-label="Ambient Settings">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Parametry Ambient</h3>
+            <h3 class="deck-title">Ambient Parameters</h3>
           </div>
           <div class="btn-cluster">
-            <button id="activateAmbientBtn" class="btn btn-sm btn-cta" onclick="setMode('ambient')">Aktywuj tryb Ambient</button>
-            <button class="btn btn-sm" onclick="applyPreset('natural')">Wierny</button>
+            <button id="activateAmbientBtn" class="btn btn-sm btn-cta" onclick="setMode('ambient')">Activate Ambient Mode</button>
+            <button class="btn btn-sm" onclick="applyPreset('natural')">Natural</button>
             <button class="btn btn-sm" onclick="applyPreset('film')">Film</button>
-            <button class="btn btn-sm" onclick="applyPreset('cinema_accent')">Kino Akcent</button>
-            <button class="btn btn-sm" onclick="applyPreset('game')">Gra</button>
-            <button class="btn btn-sm" onclick="applyPreset('relax')">Relaks</button>
+            <button class="btn btn-sm" onclick="applyPreset('cinema_accent')">Cinema Accent</button>
+            <button class="btn btn-sm" onclick="applyPreset('game')">Game</button>
+            <button class="btn btn-sm" onclick="applyPreset('relax')">Relax</button>
           </div>
         </div>
 
         <div class="check-row">
           <label class="check-pill">
             <input id="auto_crop_black_bars" type="checkbox" checked onchange="pushCfg()">
-            Auto-crop czarnych pasów (21:9 / 4:3)
+            Auto-crop black bars (21:9 / 4:3)
           </label>
           <label class="check-pill">
             <input id="restore_on_stop" type="checkbox" checked onchange="pushCfg()">
-            Przywracaj stan lamp po zatrzymaniu (Snapshot)
+            Restore light state on stop (Snapshot)
           </label>
         </div>
 
         <div class="grid-2">
           <div class="field">
-            <div class="field-head"><span>Częstotliwość próbkowania (FPS)</span><span id="v_fps" class="field-val">6</span></div>
+            <div class="field-head"><span>Capture Rate (FPS)</span><span id="v_fps" class="field-val">6</span></div>
             <input id="fps" type="range" min="1" max="15" step="0.5" value="6" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Wygładzanie przejść</span><span id="v_smoothing" class="field-val">0.3</span></div>
+            <div class="field-head"><span>Transition Smoothing</span><span id="v_smoothing" class="field-val">0.3</span></div>
             <input id="smoothing" type="range" min="0.05" max="1.0" step="0.05" value="0.3" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Krzywa jasności cieni (Gamma)</span><span id="v_brightness_gamma" class="field-val">1.8</span></div>
+            <div class="field-head"><span>Shadow Brightness Curve (Gamma)</span><span id="v_brightness_gamma" class="field-val">1.8</span></div>
             <input id="brightness_gamma" type="range" min="1.0" max="2.6" step="0.1" value="1.8" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Neutralizacja szarości w cieniach</span><span id="v_shadow_neutral_threshold" class="field-val">0.045</span></div>
+            <div class="field-head"><span>Shadow Gray Neutralization</span><span id="v_shadow_neutral_threshold" class="field-val">0.045</span></div>
             <input id="shadow_neutral_threshold" type="range" min="0.00" max="0.12" step="0.005" value="0.045" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Redukcja czerwieni w cieniach</span><span id="v_low_bri_red_cut" class="field-val">0.35</span></div>
+            <div class="field-head"><span>Low-Brightness Red Cut</span><span id="v_low_bri_red_cut" class="field-val">0.35</span></div>
             <input id="low_bri_red_cut" type="range" min="0.00" max="0.70" step="0.05" value="0.35" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Nasycenie barw</span><span id="v_saturation_boost" class="field-val">1.0</span></div>
+            <div class="field-head"><span>Color Saturation</span><span id="v_saturation_boost" class="field-val">1.0</span></div>
             <input id="saturation_boost" type="range" min="0.5" max="1.8" step="0.05" value="1.0" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Szerokość strefy krawędzi L/R</span><span id="v_zone_width" class="field-val">0.25</span></div>
+            <div class="field-head"><span>Edge Zone Width (L/R)</span><span id="v_zone_width" class="field-val">0.25</span></div>
             <input id="zone_width" type="range" min="0.10" max="0.50" step="0.05" value="0.25" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Deadband (próg zmiany)</span><span id="v_deadband" class="field-val">6</span></div>
+            <div class="field-head"><span>Deadband (Change Threshold)</span><span id="v_deadband" class="field-val">6</span></div>
             <input id="deadband" type="range" min="1" max="25" step="1" value="6" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Minimalna jasność</span><span id="v_min_brightness" class="field-val">10</span></div>
+            <div class="field-head"><span>Minimum Brightness</span><span id="v_min_brightness" class="field-val">10</span></div>
             <input id="min_brightness" type="range" min="1" max="120" step="1" value="10" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Maksymalna jasność</span><span id="v_max_brightness" class="field-val">230</span></div>
+            <div class="field-head"><span>Maximum Brightness</span><span id="v_max_brightness" class="field-val">230</span></div>
             <input id="max_brightness" type="range" min="50" max="255" step="5" value="230" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Podbicie basu w kinie (Audio Hybrid)</span><span id="v_cinema_hybrid_boost" class="field-val">0.45</span></div>
+            <div class="field-head"><span>Cinema Bass Boost (Audio Hybrid)</span><span id="v_cinema_hybrid_boost" class="field-val">0.45</span></div>
             <input id="cinema_hybrid_boost" type="range" min="0.00" max="1.20" step="0.05" value="0.45" oninput="pushCfg()">
           </div>
         </div>
@@ -2371,9 +2371,9 @@
     </section>
 
     <!-- ==========================================
-         PODSTRONA 3: BIAS LIGHTING
+         PAGE: BIAS LIGHTING
          ========================================== -->
-    <section id="page-bias" class="page-view" aria-label="Ustawienia Bias Lighting">
+    <section id="page-bias" class="page-view" aria-label="Bias Lighting Settings">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
@@ -2381,7 +2381,7 @@
           </div>
           <div class="btn-cluster">
             <span id="biasActiveK" class="pill cyan num">6500K</span>
-            <button id="activateBiasBtn" class="btn btn-sm btn-cta" onclick="setMode('bias')">Aktywuj tryb Bias</button>
+            <button id="activateBiasBtn" class="btn btn-sm btn-cta" onclick="setMode('bias')">Activate Bias Mode</button>
           </div>
         </div>
 
@@ -2390,37 +2390,37 @@
         <div class="check-row">
           <label class="check-pill">
             <input id="bias_adaptive" type="checkbox" checked onchange="pushCfg()">
-            Adaptacja do pory dnia (6500K dzień → 2900K noc)
+            Circadian adaptation (6500K day → 2900K night)
           </label>
           <label class="check-pill">
             <input id="bias_use_native_kelvin" type="checkbox" onchange="pushCfg()">
-            Natywne diody białe (color_temp_kelvin)
+            Native white LEDs (color_temp_kelvin)
           </label>
         </div>
 
         <div class="grid-2">
           <div class="field">
-            <div class="field-head"><span>Ręczna temperatura barwowa (K)</span><span id="v_bias_kelvin" class="field-val">6500</span></div>
+            <div class="field-head"><span>Manual Color Temperature (K)</span><span id="v_bias_kelvin" class="field-val">6500</span></div>
             <input id="bias_kelvin" type="range" min="2700" max="6500" step="100" value="6500" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Jasność tła</span><span id="v_bias_brightness" class="field-val">140</span></div>
+            <div class="field-head"><span>Background Brightness</span><span id="v_bias_brightness" class="field-val">140</span></div>
             <input id="bias_brightness" type="range" min="10" max="255" step="5" value="140" oninput="pushCfg()">
           </div>
         </div>
 
         <div class="btn-cluster">
-          <button class="btn btn-sm" onclick="quickBias(2900, 95)">Noc · 2900K</button>
-          <button class="btn btn-sm" onclick="quickBias(4200, 140)">Wieczór · 4200K</button>
-          <button class="btn btn-sm" onclick="quickBias(6500, 175)">Referencja D65 · 6500K</button>
+          <button class="btn btn-sm" onclick="quickBias(2900, 95)">Night · 2900K</button>
+          <button class="btn btn-sm" onclick="quickBias(4200, 140)">Evening · 4200K</button>
+          <button class="btn btn-sm" onclick="quickBias(6500, 175)">Reference D65 · 6500K</button>
         </div>
       </div>
     </section>
 
     <!-- ==========================================
-         PODSTRONA 3: MUSIC SYNC (CENTRALNA OKŁADKA + 3-STRONNY VISUALIZER + ZAAWANSOWANE)
+         PAGE 3: MUSIC SYNC (CENTERED COVER + 3-SIDE VISUALIZER + ADVANCED)
          ========================================== -->
-    <section id="page-music" class="page-view" aria-label="Ustawienia Music Sync">
+    <section id="page-music" class="page-view" aria-label="Music Sync Settings">
       <div class="glass-card music-player-card">
         <div id="musicPlayerGlow" class="music-player-glow"></div>
         <canvas id="musicEdgeViz" class="music-edge-viz" aria-hidden="true"></canvas>
@@ -2429,22 +2429,22 @@
           <div class="player-pills">
             <span class="pill magenta" id="coverSourceBadge">SPOTIFY / MUSIC</span>
             <span id="mBpmBadge" class="pill cyan num">0 BPM</span>
-            <span id="mBeatBadge2" class="pill num">Bit 1/8</span>
-            <span id="mSectionBadge2" class="pill ok">SYNK</span>
+            <span id="mBeatBadge2" class="pill num">Beat 1/8</span>
+            <span id="mSectionBadge2" class="pill ok">SYNC</span>
           </div>
           <div class="btn-cluster">
             <div id="coverSwatches" class="cover-swatches"></div>
-            <button id="vizStyleBtn" class="btn btn-sm" onclick="cycleVizStyle()" title="Zmień styl visualizera">Słupki</button>
-            <button id="useCoverPaletteBtn" class="btn btn-sm" onclick="useCoverArtPalette()">Paleta okładki</button>
-            <button class="btn btn-sm" onclick="refreshCoverArt()" title="Odśwież okładkę i utwór">↻</button>
-            <button id="musicFullscreenBtn" class="btn btn-sm" onclick="toggleMusicFullscreen()" title="Pełny ekran (Esc aby wyjść)">⛶</button>
-            <button id="activateMusicBtn" class="btn btn-sm btn-cta" onclick="setMode('music')">Aktywuj tryb Music</button>
+            <button id="vizStyleBtn" class="btn btn-sm" onclick="cycleVizStyle()" title="Switch visualizer style">Bars</button>
+            <button id="useCoverPaletteBtn" class="btn btn-sm" onclick="useCoverArtPalette()">Cover Palette</button>
+            <button class="btn btn-sm" onclick="refreshCoverArt()" title="Refresh artwork and track">↻</button>
+            <button id="musicFullscreenBtn" class="btn btn-sm" onclick="toggleMusicFullscreen()" title="Fullscreen (Esc to exit)">⛶</button>
+            <button id="activateMusicBtn" class="btn btn-sm btn-cta" onclick="setMode('music')">Activate Music Mode</button>
           </div>
         </div>
 
         <div class="music-viz-stage" id="musicVisualizerStage">
           <div class="cover-art-frame" id="musicCoverFrame">
-            <img id="musicCoverImg" class="hidden" alt="Okładka odtwarzanego utworu">
+            <img id="musicCoverImg" class="hidden" alt="Now playing album artwork">
             <div id="musicCoverPlaceholder" class="cover-art-placeholder">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="9"/>
@@ -2453,20 +2453,20 @@
               </svg>
               <span>Now Playing</span>
             </div>
-            <div class="cover-hover-controls" aria-label="Sterowanie odtwarzaczem">
-              <button type="button" class="media-ctl-btn" onclick="mediaCmd('prev')" title="Poprzedni utwór">
+            <div class="cover-hover-controls" aria-label="Playback controls">
+              <button type="button" class="media-ctl-btn" onclick="mediaCmd('prev')" title="Previous track">
                 <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
               </button>
-              <button id="mediaPlayPauseBtn" type="button" class="media-ctl-btn primary" onclick="mediaCmd('play_pause')" title="Odtwarzaj / Pauza">
+              <button id="mediaPlayPauseBtn" type="button" class="media-ctl-btn primary" onclick="mediaCmd('play_pause')" title="Play / Pause">
                 <svg id="mediaPlayIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 <svg id="mediaPauseIcon" class="hidden" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
               </button>
-              <button type="button" class="media-ctl-btn" onclick="mediaCmd('next')" title="Następny utwór">
+              <button type="button" class="media-ctl-btn" onclick="mediaCmd('next')" title="Next track">
                 <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
               </button>
             </div>
             <div class="cover-inlay-meta">
-              <h2 id="coverTrackTitle" class="player-title">Brak odtwarzania</h2>
+              <h2 id="coverTrackTitle" class="player-title">Nothing Playing</h2>
               <div id="coverArtistTxt" class="player-artist">Spotify / Apple Music</div>
             </div>
           </div>
@@ -2474,7 +2474,7 @@
 
         <div id="musicProgressWrap" class="music-progress-wrap hidden">
           <span id="musicPosTxt" class="music-progress-time">0:00</span>
-          <input id="musicSeekRange" class="music-seek-range" type="range" min="0" max="100" step="1" value="0" aria-label="Postęp utworu">
+          <input id="musicSeekRange" class="music-seek-range" type="range" min="0" max="100" step="1" value="0" aria-label="Track progress">
           <span id="musicDurTxt" class="music-progress-time right">0:00</span>
         </div>
 
@@ -2487,44 +2487,44 @@
         </div>
 
         <div class="music-player-bottom">
-          <button id="musicAdvToggleBtn" class="btn music-adv-trigger" onclick="toggleMusicAdvanced()" aria-expanded="false">Zaawansowane ▾</button>
+          <button id="musicAdvToggleBtn" class="btn music-adv-trigger" onclick="toggleMusicAdvanced()" aria-expanded="false">Advanced ▾</button>
         </div>
       </div>
 
       <div id="musicAdvancedPanel" class="music-advanced-panel hidden">
-        <!-- 1. MIERNIKI FFT + LIVE FX -->
+        <!-- 1. FFT METERS + LIVE FX -->
         <div class="glass-card deck-card" style="padding:16px 18px;gap:12px;">
           <div class="fft-section-head">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <strong style="font-size:13.5px;color:#fff;">Analizator pasm</strong>
-              <span id="musicAudioLivePill" class="pill warn">Brak sygnału</span>
+              <strong style="font-size:13.5px;color:#fff;">Band Analyzer</strong>
+              <span id="musicAudioLivePill" class="pill warn">No signal</span>
             </div>
             <div class="btn-cluster">
               <button class="btn btn-sm fx-strobe-btn"
                 onpointerdown="musicFx('hold_strobe', true)"
                 onpointerup="musicFx('hold_strobe', false)"
                 onpointercancel="musicFx('hold_strobe', false)"
-                onpointerleave="musicFx('hold_strobe', false)">Przytrzymaj Strobe</button>
+                onpointerleave="musicFx('hold_strobe', false)">Hold Strobe</button>
               <button class="btn btn-sm fx-blackout-btn" onclick="musicFx('blackout', null)">Blackout</button>
-              <button class="btn btn-sm" onclick="musicFx('next_color', null)">Następny kolor ↻</button>
-              <button id="fftQuickActivateBtn" class="btn btn-sm btn-cta hidden" onclick="setMode('music')">Włącz tryb Music Sync</button>
+              <button class="btn btn-sm" onclick="musicFx('next_color', null)">Next Color ↻</button>
+              <button id="fftQuickActivateBtn" class="btn btn-sm btn-cta hidden" onclick="setMode('music')">Enable Music Sync</button>
             </div>
           </div>
           <div class="fft-meter-grid">
             <div class="fft-meter-card">
-              <div class="field-head"><span>Bass / Stopa</span><span id="mKickTxt" class="field-val">0%</span></div>
+              <div class="field-head"><span>Bass / Kick</span><span id="mKickTxt" class="field-val">0%</span></div>
               <div class="bar-track"><div id="mKickBar" class="bar-fill"></div></div>
             </div>
             <div class="fft-meter-card">
-              <div class="field-head"><span>Wokal / Środek</span><span id="mVocalsTxt" class="field-val">0%</span></div>
+              <div class="field-head"><span>Vocals / Mid</span><span id="mVocalsTxt" class="field-val">0%</span></div>
               <div class="bar-track"><div id="mVocalsBar" class="bar-fill"></div></div>
             </div>
             <div class="fft-meter-card">
-              <div class="field-head"><span>Werbel / Hi-Hat</span><span id="mHihatTxt" class="field-val">0%</span></div>
+              <div class="field-head"><span>Snare / Hi-Hat</span><span id="mHihatTxt" class="field-val">0%</span></div>
               <div class="bar-track"><div id="mHihatBar" class="bar-fill"></div></div>
             </div>
             <div class="fft-meter-card">
-              <div class="field-head"><span>Stereo L / P</span><span id="mStereoPageTxt" class="field-val">0 / 0</span></div>
+              <div class="field-head"><span>Stereo L / R</span><span id="mStereoPageTxt" class="field-val">0 / 0</span></div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
                 <div class="bar-track" style="display:flex;justify-content:flex-end;"><div id="mStLBar" class="bar-fill"></div></div>
                 <div class="bar-track"><div id="mStRBar" class="bar-fill"></div></div>
@@ -2533,29 +2533,29 @@
           </div>
         </div>
 
-        <!-- 2. SCENY KOLORYSTYCZNE (10 PREDEFINIOWANYCH + WŁASNY EDYTOR) -->
+        <!-- 2. COLOR SCENES (10 BUILT-IN + CUSTOM EDITOR) -->
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Sceny kolorystyczne</h3>
+              <h3 class="deck-title">Color Scenes</h3>
             </div>
-            <button id="togglePaletteEditorBtn" class="btn btn-sm btn-cta" onclick="togglePaletteEditor()">+ Nowa scena</button>
+            <button id="togglePaletteEditorBtn" class="btn btn-sm btn-cta" onclick="togglePaletteEditor()">+ New Scene</button>
           </div>
 
           <div id="musicPaletteCards" class="palette-cards-grid"></div>
 
           <div id="musicPaletteEditor" class="palette-editor-box hidden">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <strong id="palEditTitle" style="font-size:13px;">Edytor własnej sceny kolorystycznej</strong>
-              <button class="btn btn-sm" onclick="togglePaletteEditor(false)">Zamknij ✕</button>
+              <strong id="palEditTitle" style="font-size:13px;">Custom Color Scene Editor</strong>
+              <button class="btn btn-sm" onclick="togglePaletteEditor(false)">Close ✕</button>
             </div>
             <div class="grid-2">
               <div class="field">
-                <div class="field-head"><span>Nazwa sceny</span></div>
-                <input id="palEditName" type="text" placeholder="np. Moja Scena Koncertowa" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
+                <div class="field-head"><span>Scene Name</span></div>
+                <input id="palEditName" type="text" placeholder="e.g. My Concert Scene" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
               </div>
               <div class="field">
-                <div class="field-head"><span>4 główne kolory sceny</span></div>
+                <div class="field-head"><span>4 Primary Scene Colors</span></div>
                 <div class="color-pickers-4">
                   <label class="color-picker-wrap"><input id="palCol0" type="color" value="#ffffff"><span>#1</span></label>
                   <label class="color-picker-wrap"><input id="palCol1" type="color" value="#00c2ff"><span>#2</span></label>
@@ -2565,77 +2565,77 @@
               </div>
             </div>
             <div class="field">
-              <div class="field-head"><span>Opcjonalnie: przypisz stały kolor konkretnym lampom w tej scenie</span></div>
+              <div class="field-head"><span>Optional: assign fixed colors to specific lights in this scene</span></div>
               <div id="palEditLampColors" class="color-pickers-4"></div>
             </div>
             <div class="btn-cluster">
-              <button class="btn btn-sm btn-cta" onclick="saveCustomPalette()">Zapisz scenę i aktywuj</button>
-              <button class="btn btn-sm" onclick="fillWhitePaletteDraft()">Wypełnij bielą</button>
+              <button class="btn btn-sm btn-cta" onclick="saveCustomPalette()">Save & Activate Scene</button>
+              <button class="btn btn-sm" onclick="fillWhitePaletteDraft()">Fill White</button>
             </div>
           </div>
         </div>
 
-        <!-- 2. MATRYCA REGUŁ: PASMO / ZDARZENIE -> LAMPA -> KOLOR -->
+        <!-- 3. TRIGGER RULES MATRIX: BAND / EVENT -> LIGHT -> COLOR -->
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Reguły wyzwalaczy</h3>
+              <h3 class="deck-title">Trigger Rules</h3>
             </div>
-            <span id="musicRulesCountPill" class="pill cyan num">0 reguł</span>
+            <span id="musicRulesCountPill" class="pill cyan num">0 rules</span>
           </div>
 
           <div id="musicRulesList" class="lamp-list"></div>
 
           <div class="palette-editor-box">
-            <strong style="font-size:13px;">+ Dodaj regułę (Pasmo → Lampa → Kolor)</strong>
+            <strong style="font-size:13px;">+ Add Rule (Band → Light → Color)</strong>
             <div class="grid-3">
               <div class="field">
-                <div class="field-head"><span>Co wyzwala (Pasmo / Zdarzenie)</span></div>
+                <div class="field-head"><span>Trigger Source (Band / Event)</span></div>
                 <select id="mRuleSource"></select>
               </div>
               <div class="field">
-                <div class="field-head"><span>Które światło</span></div>
+                <div class="field-head"><span>Target Light</span></div>
                 <select id="mRuleLight"></select>
               </div>
               <div class="field">
-                <div class="field-head"><span>Styl reakcji</span></div>
+                <div class="field-head"><span>Response Style</span></div>
                 <select id="mRuleBehavior">
-                  <option value="pulse">Pulse (dynamiczny impuls z pasmem)</option>
-                  <option value="flash">Flash (ostry błysk na uderzenie)</option>
-                  <option value="glow">Glow (płynne świecenie przy progu)</option>
-                  <option value="strobe">Strobe (szybki błysk powyżej progu)</option>
-                  <option value="wash">Wash (stały kolor + modulacja jasności)</option>
+                  <option value="pulse">Pulse (dynamic band impulse)</option>
+                  <option value="flash">Flash (sharp transient hit)</option>
+                  <option value="glow">Glow (smooth threshold glow)</option>
+                  <option value="strobe">Strobe (rapid flash above threshold)</option>
+                  <option value="wash">Wash (steady color + brightness modulation)</option>
                 </select>
               </div>
             </div>
             <div class="grid-3">
               <div class="field">
-                <div class="field-head"><span>Kolor docelowy</span></div>
+                <div class="field-head"><span>Target Color</span></div>
                 <label class="color-picker-wrap" style="height:36px;">
                   <input id="mRuleColor" type="color" value="#ff1e56">
                   <span id="mRuleColorHex" class="num">#ff1e56</span>
                 </label>
               </div>
               <div class="field">
-                <div class="field-head"><span>Próg wyzwolenia</span><span id="v_mRuleThr" class="field-val">22%</span></div>
+                <div class="field-head"><span>Trigger Threshold</span><span id="v_mRuleThr" class="field-val">22%</span></div>
                 <input id="mRuleThr" type="range" min="0" max="90" step="2" value="22" oninput="document.getElementById('v_mRuleThr').textContent=this.value+'%'">
               </div>
               <div class="field">
-                <div class="field-head"><span>Maks. jasność</span><span id="v_mRuleMaxBri" class="field-val">245</span></div>
+                <div class="field-head"><span>Max Brightness</span><span id="v_mRuleMaxBri" class="field-val">245</span></div>
                 <input id="mRuleMaxBri" type="range" min="30" max="255" step="5" value="245" oninput="document.getElementById('v_mRuleMaxBri').textContent=this.value">
               </div>
             </div>
             <div class="btn-cluster">
-              <button class="btn btn-sm btn-cta" onclick="addMusicRule()">+ Dodaj regułę</button>
+              <button class="btn btn-sm btn-cta" onclick="addMusicRule()">+ Add Rule</button>
             </div>
           </div>
         </div>
 
-        <!-- 4. SILNIK AUDIO DSP I KONTRAST KONCERTOWY -->
+        <!-- 4. AUDIO DSP ENGINE & CONCERT CONTRAST -->
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Ustawienia audio i efektów</h3>
+              <h3 class="deck-title">Audio & Effects Settings</h3>
             </div>
           </div>
 
@@ -2649,61 +2649,61 @@
           <div class="check-row">
             <label class="check-pill">
               <input id="m_capture_audio" type="checkbox" checked onchange="pushMusicGlobal()">
-              Przechwytuj dźwięk systemowy macOS (Stereo)
+              Capture macOS System Audio (Stereo)
             </label>
             <label class="check-pill">
               <input id="m_strobe_enabled" type="checkbox" checked onchange="pushMusicGlobal()">
-              Auto-Strobe na dropach
+              Auto-Strobe on Drops
             </label>
           </div>
 
           <div class="grid-2">
             <div class="field">
-              <div class="field-head"><span>Zmiana koloru co X bitów</span></div>
+              <div class="field-head"><span>Color Change Interval</span></div>
               <select id="m_color_beats" onchange="pushMusicGlobal()">
-                <option value="4">Co 4 bity (1 takt)</option>
-                <option value="8" selected>Co 8 bitów (2 takty)</option>
-                <option value="16">Co 16 bitów (fraza)</option>
+                <option value="4">Every 4 beats (1 bar)</option>
+                <option value="8" selected>Every 8 beats (2 bars)</option>
+                <option value="16">Every 16 beats (phrase)</option>
               </select>
             </div>
             <div class="field">
-              <div class="field-head"><span>Czułość audio (AGC)</span><span id="v_m_sens" class="field-val">1.7</span></div>
+              <div class="field-head"><span>Audio Sensitivity (AGC)</span><span id="v_m_sens" class="field-val">1.7</span></div>
               <input id="m_sens" type="range" min="0.5" max="3.2" step="0.1" value="1.7" oninput="pushMusicGlobal()">
             </div>
             <div class="field">
-              <div class="field-head"><span>Próg wyzwalania Strobe</span><span id="v_m_strobe_thr" class="field-val">0.62</span></div>
+              <div class="field-head"><span>Strobe Trigger Threshold</span><span id="v_m_strobe_thr" class="field-val">0.62</span></div>
               <input id="m_strobe_thr" type="range" min="0.35" max="0.95" step="0.02" value="0.62" oninput="pushMusicGlobal()">
             </div>
             <div class="field">
-              <div class="field-head"><span>Kontrast dynamiki</span><span id="v_m_contrast" class="field-val">65%</span></div>
+              <div class="field-head"><span>Dynamic Contrast</span><span id="v_m_contrast" class="field-val">65%</span></div>
               <input id="m_contrast" type="range" min="0" max="100" step="5" value="65" oninput="pushMusicGlobal()">
             </div>
             <div class="field">
-              <div class="field-head"><span>Rozbłysk bieli na dropach</span><span id="v_m_white_boost" class="field-val">35%</span></div>
+              <div class="field-head"><span>Peak White Boost on Drops</span><span id="v_m_white_boost" class="field-val">35%</span></div>
               <input id="m_white_boost" type="range" min="0" max="100" step="5" value="35" oninput="pushMusicGlobal()">
             </div>
           </div>
         </div>
 
-        <!-- 5. CHOREOGRAFIA PER LAMPA -->
+        <!-- 5. PER-LIGHT CHOREOGRAPHY -->
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Przypisanie lamp</h3>
+              <h3 class="deck-title">Light Assignments</h3>
             </div>
           </div>
           <div id="musicLightsConfig" class="choreo-list"></div>
         </div>
 
-        <!-- 6. PROFILE UTWORÓW -->
+        <!-- 6. TRACK PROFILES -->
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Profile utworów</h3>
+              <h3 class="deck-title">Track Profiles</h3>
             </div>
             <div class="btn-cluster">
-              <button id="deleteSongProfileBtn" class="btn btn-sm btn-danger hidden" onclick="deleteCurrentSongProfile()">Usuń profil</button>
-              <span id="songProfilesCountPill" class="pill cyan num">0 utworów</span>
+              <button id="deleteSongProfileBtn" class="btn btn-sm btn-danger hidden" onclick="deleteCurrentSongProfile()">Delete Profile</button>
+              <span id="songProfilesCountPill" class="pill cyan num">0 tracks</span>
             </div>
           </div>
           <div id="musicSongProfilesList" class="song-profile-list"></div>
@@ -2712,21 +2712,21 @@
     </section>
 
     <!-- ==========================================
-         PODSTRONA 5: LAMPY I STREFY
+         PAGE: DOMINANT ACCENT
          ========================================== -->
-        <section id="page-accent" class="page-view" aria-label="Motyw Wiodący">
+    <section id="page-accent" class="page-view" aria-label="Dominant Accent">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Wykryte kolory</h3>
+            <h3 class="deck-title">Detected Colors</h3>
           </div>
           <div class="btn-cluster">
-            <span id="accentCutBadge" class="pill cyan num">Scena stabilna</span>
-            <span id="accentAreaBadge" class="pill magenta num">Akcent 0.0%</span>
+            <span id="accentCutBadge" class="pill cyan num">Scene stable</span>
+            <span id="accentAreaBadge" class="pill magenta num">Accent 0.0%</span>
             <button id="unfreezeAccentBtn" class="btn btn-sm hidden"
-              onclick="freezeAccent(null)">Odmroź ✕</button>
+              onclick="freezeAccent(null)">Unfreeze ✕</button>
             <button id="activateAccentBtn" class="btn btn-sm btn-cta"
-              onclick="setMode('accent')">Aktywuj tryb Motyw</button>
+              onclick="setMode('accent')">Activate Accent Mode</button>
           </div>
         </div>
         <div id="accentRadarGrid" class="radar-grid"></div>
@@ -2735,7 +2735,7 @@
             <div style="display:flex;align-items:center;gap:12px;">
               <span id="accPriOrb" class="radar-orb"></span>
               <div class="radar-meta">
-                <strong>Kolor główny (Monitor L + P)</strong>
+                <strong>Primary Color (Monitor L + R)</strong>
                 <span id="accPriTxt" class="num">RGB(203, 60, 255)</span>
               </div>
             </div>
@@ -2745,7 +2745,7 @@
             <div style="display:flex;align-items:center;gap:12px;">
               <span id="accSecOrb" class="radar-orb"></span>
               <div class="radar-meta">
-                <strong>Kolor harmonii (Lampy pokoju)</strong>
+                <strong>Harmony Color (Room Lights)</strong>
                 <span id="accSecTxt" class="num">RGB(0, 194, 255)</span>
               </div>
             </div>
@@ -2757,18 +2757,18 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Parametry motywu</h3>
+            <h3 class="deck-title">Accent Parameters</h3>
           </div>
-          <button class="btn btn-sm" onclick="resetAccentDefaults()">Domyślne</button>
+          <button class="btn btn-sm" onclick="resetAccentDefaults()">Defaults</button>
         </div>
         <div class="check-row">
           <label class="check-pill">
             <input id="acc_spatial" type="checkbox" checked onchange="pushAccent()">
-            Filtr spójności 3×3
+            3×3 Spatial Coherence Filter
           </label>
           <label class="check-pill">
             <input id="acc_corners" type="checkbox" onchange="pushAccent()">
-            Ignoruj narożniki HUD (12%)
+            Ignore HUD Corners (12%)
           </label>
           <label class="check-pill">
             <input id="acc_dark_scaling" type="checkbox" checked onchange="pushAccent()">
@@ -2777,73 +2777,73 @@
         </div>
         <div class="grid-2">
           <div class="field">
-            <div class="field-head"><span>Tryb harmonii (5 lamp)</span></div>
+            <div class="field-head"><span>Harmony Mode</span></div>
             <select id="acc_harmony" onchange="pushAccent()">
-              <option value="dual_frame">Dwukolorowy z kadru (Primary + 2. pik)</option>
-              <option value="analogous">Analogiczny (+38° OKLCH)</option>
-              <option value="complementary">Kontrastowy / Split (+155° OKLCH)</option>
-              <option value="single">Jednolity (1 kolor)</option>
+              <option value="dual_frame">Dual Frame (Primary + 2nd Peak)</option>
+              <option value="analogous">Analogous (+38° OKLCH)</option>
+              <option value="complementary">Complementary / Split (+155° OKLCH)</option>
+              <option value="single">Uniform (Single Color)</option>
             </select>
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Czułość na małe akcenty (γ Chroma)</span>
+              <span>Small-Accent Sensitivity (γ Chroma)</span>
               <span id="v_acc_chroma_power" class="field-val">2.8</span>
             </div>
             <input id="acc_chroma_power" type="range" min="1.0" max="4.5" step="0.1" value="2.8" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Próg odcięcia szarości (Chroma Gate)</span>
+              <span>Gray Cutoff Threshold (Chroma Gate)</span>
               <span id="v_acc_chroma_thr" class="field-val">0.045</span>
             </div>
             <input id="acc_chroma_thr" type="range" min="0.01" max="0.14" step="0.005" value="0.045" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Stabilność / Histereza</span>
+              <span>Stability / Hysteresis</span>
               <span id="v_acc_hyst" class="field-val">0.22</span>
             </div>
             <input id="acc_hyst" type="range" min="0.00" max="0.60" step="0.02" value="0.22" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Min. powierzchnia obiektu (%)</span>
+              <span>Min. Object Area (%)</span>
               <span id="v_acc_min_area" class="field-val">0.30</span>
             </div>
             <input id="acc_min_area" type="range" min="0.05" max="4.00" step="0.05" value="0.30" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Bazowa jasność (ciemne tło)</span>
+              <span>Base Brightness (Dark Background)</span>
               <span id="v_acc_dark_bri" class="field-val">42%</span>
             </div>
             <input id="acc_dark_bri" type="range" min="15" max="90" step="5" value="42" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Wyklucz górę (pasek menu %)</span>
+              <span>Exclude Top (Menu Bar %)</span>
               <span id="v_acc_top" class="field-val">4%</span>
             </div>
             <input id="acc_top" type="range" min="0" max="20" step="1" value="4" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Wyklucz dół (Dock %)</span>
+              <span>Exclude Bottom (Dock %)</span>
               <span id="v_acc_bottom" class="field-val">7%</span>
             </div>
             <input id="acc_bottom" type="range" min="0" max="20" step="1" value="7" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Próg cięcia sceny (Scene-Cut)</span>
+              <span>Scene-Cut Threshold</span>
               <span id="v_acc_cut" class="field-val">0.24</span>
             </div>
             <input id="acc_cut" type="range" min="0.10" max="0.55" step="0.02" value="0.24" oninput="pushAccent()">
           </div>
           <div class="field">
             <div class="field-head">
-              <span>Płynność przejść OKLCH (EMA)</span>
+              <span>OKLCH Transition Smoothing (EMA)</span>
               <span id="v_acc_smooth" class="field-val">0.24</span>
             </div>
             <input id="acc_smooth" type="range" min="0.05" max="1.00" step="0.02" value="0.24" oninput="pushAccent()">
@@ -2851,29 +2851,30 @@
         </div>
       </div>
     </section>
+
     <!-- ==========================================
-         PODSTRONA 5B: SCENY OKLCH, POMODORO I ALERTY
+         PAGE: OKLCH SCENES, POMODORO & ALERTS
          ========================================== -->
-    <section id="page-scenes" class="page-view" aria-label="Sceny proceduralne i Fokus">
+    <section id="page-scenes" class="page-view" aria-label="Procedural Scenes and Focus">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Sceny świetlne</h3>
+            <h3 class="deck-title">Lighting Scenes</h3>
           </div>
-          <button id="activateScenesBtn" class="btn btn-sm btn-cta" onclick="setMode('scenes')">Aktywuj tryb Sceny</button>
+          <button id="activateScenesBtn" class="btn btn-sm btn-cta" onclick="setMode('scenes')">Activate Scenes Mode</button>
         </div>
         <div id="sceneCardsGrid" class="scene-grid"></div>
         <div class="grid-3">
           <div class="field">
-            <div class="field-head"><span>Prędkość animacji</span><span id="v_sc_speed" class="field-val">1.0x</span></div>
+            <div class="field-head"><span>Animation Speed</span><span id="v_sc_speed" class="field-val">1.0x</span></div>
             <input id="sc_speed" type="range" min="0.2" max="3.0" step="0.1" value="1.0" oninput="pushSceneSettings()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Jasność sceny</span><span id="v_sc_bri" class="field-val">165</span></div>
+            <div class="field-head"><span>Scene Brightness</span><span id="v_sc_bri" class="field-val">165</span></div>
             <input id="sc_bri" type="range" min="20" max="255" step="5" value="165" oninput="pushSceneSettings()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Nasycenie OKLCH</span><span id="v_sc_sat" class="field-val">1.0</span></div>
+            <div class="field-head"><span>OKLCH Saturation</span><span id="v_sc_sat" class="field-val">1.0</span></div>
             <input id="sc_sat" type="range" min="0.4" max="1.5" step="0.05" value="1.0" oninput="pushSceneSettings()">
           </div>
         </div>
@@ -2882,54 +2883,54 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Pomodoro i powiadomienia świetlne</h3>
+            <h3 class="deck-title">Pomodoro & Light Notifications</h3>
           </div>
-          <span id="pomoCyclesPill" class="pill cyan num">Cykle: 0</span>
+          <span id="pomoCyclesPill" class="pill cyan num">Cycles: 0</span>
         </div>
 
         <div class="pomo-display">
           <div>
             <div style="display:flex;align-items:center;gap:10px;">
               <span id="pomoClockTxt" class="pomo-clock">25:00</span>
-              <span id="pomoPhaseBadge" class="pill">Gotowy</span>
+              <span id="pomoPhaseBadge" class="pill">Ready</span>
             </div>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">Koniec pracy → zielony „breathe” · Powrót do pracy → cyjanowy „double blink”</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">Work end → green breathe · Back to focus → cyan double blink</div>
           </div>
           <div class="btn-cluster">
-            <input id="pomoWorkMin" type="number" min="1" max="120" value="25" style="width:68px;" title="Czas pracy (min)">
-            <input id="pomoBreakMin" type="number" min="1" max="60" value="5" style="width:64px;" title="Czas przerwy (min)">
+            <input id="pomoWorkMin" type="number" min="1" max="120" value="25" style="width:68px;" title="Focus duration (min)">
+            <input id="pomoBreakMin" type="number" min="1" max="60" value="5" style="width:64px;" title="Break duration (min)">
             <button id="pomoStartBtn" class="btn btn-sm btn-cta" onclick="pomoCmd('start')">Start</button>
-            <button class="btn btn-sm" onclick="pomoCmd('pause')">Pauza</button>
+            <button class="btn btn-sm" onclick="pomoCmd('pause')">Pause</button>
             <button class="btn btn-sm" onclick="pomoCmd('reset')">Reset</button>
           </div>
         </div>
 
         <div class="grid-3">
           <div class="field">
-            <div class="field-head"><span>Kolor alertu</span></div>
+            <div class="field-head"><span>Alert Color</span></div>
             <input id="alertColor" type="color" value="#00c2ff" style="height:36px;width:100%;border-radius:8px;border:1px solid var(--border);background:var(--input-bg);">
           </div>
           <div class="field">
-            <div class="field-head"><span>Wzór błysku</span></div>
+            <div class="field-head"><span>Flash Pattern</span></div>
             <select id="alertPattern">
-              <option value="pulse">Pulse (szybki błysk + wygaszanie)</option>
-              <option value="breathe">Breathe (łagodny oddech)</option>
-              <option value="double_blink">Double Blink (podwójny sygnał)</option>
+              <option value="pulse">Pulse (quick flash + fade)</option>
+              <option value="breathe">Breathe (gentle wave)</option>
+              <option value="double_blink">Double Blink (two-pulse signal)</option>
             </select>
           </div>
           <div class="field">
-            <div class="field-head"><span>Wybrane lampy</span></div>
+            <div class="field-head"><span>Target Lights</span></div>
             <select id="alertTargetLamp">
-              <option value="">Wszystkie aktywne lampy</option>
+              <option value="">All active lights</option>
             </select>
           </div>
         </div>
 
         <div class="btn-cluster">
-          <button class="btn btn-sm btn-cta" onclick="sendCustomFlash()">Wyślij alert testowy ⚡</button>
-          <button class="btn btn-sm" onclick="quickFlash('#14ca74','breathe')">Sukces (Zielony)</button>
-          <button class="btn btn-sm" onclick="quickFlash('#fdb52a','double_blink')">Uwaga (Bursztyn)</button>
-          <button class="btn btn-sm" onclick="quickFlash('#ff5a65','double_blink')">Alarm (Czerwony)</button>
+          <button class="btn btn-sm btn-cta" onclick="sendCustomFlash()">Send Test Alert ⚡</button>
+          <button class="btn btn-sm" onclick="quickFlash('#14ca74','breathe')">Success (Green)</button>
+          <button class="btn btn-sm" onclick="quickFlash('#fdb52a','double_blink')">Warning (Amber)</button>
+          <button class="btn btn-sm" onclick="quickFlash('#ff5a65','double_blink')">Alert (Red)</button>
         </div>
 
         <div id="flashCurlSnippet" class="code-snippet">curl -X POST http://127.0.0.1:8765/api/flash -H "Content-Type: application/json" -d '{"color":"#14ca74","pattern":"breathe","duration_ms":1600}'</div>
@@ -2938,7 +2939,7 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Skróty klawiszowe macOS</h3>
+            <h3 class="deck-title">macOS Global Hotkeys</h3>
           </div>
         </div>
         <div id="hotkeyLegendGrid" class="hotkey-grid"></div>
@@ -2946,24 +2947,24 @@
     </section>
 
     <!-- ==========================================
-         PODSTRONA 5C: MAPA POKOJU 2.5D + EDYTOR STREF
+         PAGE: 2.5D ROOM MAP + SCREEN ZONE EDITOR
          ========================================== -->
-    <section id="page-room" class="page-view" aria-label="Mapa pokoju 2.5D">
+    <section id="page-room" class="page-view" aria-label="2.5D Room Map">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Plan pokoju</h3>
+            <h3 class="deck-title">Room Floor Plan</h3>
           </div>
           <label class="check-pill">
             <input id="roomUnlockDrag" type="checkbox" onchange="renderRoomMap()">
-            Odblokuj przesuwanie (Drag & Drop)
+            Unlock Drag & Drop
           </label>
         </div>
         <div class="room-studio-grid">
-          <svg id="roomSvg" viewBox="-26 -22 415 280" role="img" aria-label="Interaktywny plan pokoju 2.5D"></svg>
+          <svg id="roomSvg" viewBox="-26 -22 415 280" role="img" aria-label="Interactive 2.5D room floor plan"></svg>
           <div id="roomInspector" class="inspector-panel">
-            <strong style="font-size:14px;">Wybierz lampę na planie</strong>
-            <span style="font-size:12px;color:var(--text-muted);">Kliknij punkt światła, aby zmienić jego wysokość Z, kalibrację lub strefę ekranu.</span>
+            <strong style="font-size:14px;">Select a light on the floor plan</strong>
+            <span style="font-size:12px;color:var(--text-muted);">Click any light node to adjust its Z height, calibration, or screen zone.</span>
           </div>
         </div>
       </div>
@@ -2971,26 +2972,26 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Edytor stref ekranu (16:9)</h3>
+            <h3 class="deck-title">Screen Zone Editor (16:9)</h3>
           </div>
-          <span id="zoneEditorStatus" class="pill cyan num">Wybierz lampę na mapie powyżej</span>
+          <span id="zoneEditorStatus" class="pill cyan num">Select a light on the map above</span>
         </div>
         <canvas id="zoneCanvas" width="800" height="450"></canvas>
       </div>
     </section>
 
     <!-- ==========================================
-         PODSTRONA 5D: AUTO-PROFILE APLIKACJI macOS
+         PAGE: macOS APP AUTO-PROFILES
          ========================================== -->
-    <section id="page-profiles" class="page-view" aria-label="Auto-Profile Aplikacji">
+    <section id="page-profiles" class="page-view" aria-label="App Auto-Profiles">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Auto-Profile aplikacji</h3>
+            <h3 class="deck-title">App Auto-Profiles</h3>
           </div>
           <label class="check-pill">
             <input id="autoProfileToggle" type="checkbox" checked onchange="toggleAutoProfile(this.checked)">
-            Auto-profile aktywne
+            Auto-profiles enabled
           </label>
         </div>
 
@@ -2998,79 +2999,79 @@
 
         <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:12px;">
           <div class="deck-header" style="padding-bottom:0;border:none;">
-            <strong style="font-size:13.5px;">Dodaj nową regułę</strong>
-            <button class="btn btn-sm" onclick="fetchRunningApps()">Wykryj otwarte aplikacje macOS ↻</button>
+            <strong style="font-size:13.5px;">Add New Rule</strong>
+            <button class="btn btn-sm" onclick="fetchRunningApps()">Detect Open macOS Apps ↻</button>
           </div>
           <div id="runningAppsChips" class="app-chip-list"></div>
           <div class="grid-2">
             <div class="field">
-              <div class="field-head"><span>Nazwa reguły</span></div>
-              <input id="ruleName" type="text" placeholder="np. Spotify / Kino" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
+              <div class="field-head"><span>Rule Name</span></div>
+              <input id="ruleName" type="text" placeholder="e.g. Spotify / Cinema" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
             </div>
             <div class="field">
-              <div class="field-head"><span>Bundle IDs (po przecinku)</span></div>
+              <div class="field-head"><span>Bundle IDs (comma-separated)</span></div>
               <input id="ruleBundles" type="text" placeholder="com.spotify.client" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
             </div>
             <div class="field">
-              <div class="field-head"><span>Nazwy aplikacji (po przecinku)</span></div>
+              <div class="field-head"><span>App Names (comma-separated)</span></div>
               <input id="ruleApps" type="text" placeholder="Spotify" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
             </div>
             <div class="grid-2">
               <div class="field">
-                <div class="field-head"><span>Tryb</span></div>
+                <div class="field-head"><span>Mode</span></div>
                 <select id="ruleMode">
                   <option value="ambient">Ambient</option>
                   <option value="bias">Bias</option>
                   <option value="music">Music</option>
-                  <option value="accent">Motyw</option>
-                  <option value="scenes">Sceny</option>
+                  <option value="accent">Accent</option>
+                  <option value="scenes">Scenes</option>
                 </select>
               </div>
               <div class="field">
-                <div class="field-head"><span>Preset (opcjonalnie)</span></div>
+                <div class="field-head"><span>Preset (optional)</span></div>
                 <select id="rulePreset">
-                  <option value="">— bez zmian —</option>
-                  <option value="natural">Wierny</option>
+                  <option value="">— unchanged —</option>
+                  <option value="natural">Natural</option>
                   <option value="film">Film</option>
-                  <option value="cinema_accent">Kino Akcent</option>
-                  <option value="game">Gra</option>
-                  <option value="relax">Relaks</option>
+                  <option value="cinema_accent">Cinema Accent</option>
+                  <option value="game">Game</option>
+                  <option value="relax">Relax</option>
                 </select>
               </div>
             </div>
           </div>
           <div>
-            <button class="btn btn-sm btn-cta" onclick="addAppRule()">+ Dodaj regułę</button>
+            <button class="btn btn-sm btn-cta" onclick="addAppRule()">+ Add Rule</button>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="page-zones" class="page-view" aria-label="Lampy i strefy">
+    <section id="page-zones" class="page-view" aria-label="Lights and Zones">
       <div class="zones-grid">
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Strefa Monitora</h3>
-              <span class="deck-sub">Główne lampy krawędziowe lewa / prawa</span>
+              <h3 class="deck-title">Monitor Zone</h3>
+              <span class="deck-sub">Primary left / right edge lights</span>
             </div>
-            <span class="pill cyan num">2 lampy</span>
+            <span class="pill cyan num">2 lights</span>
           </div>
 
           <div class="lamp-list">
-            <div id="row_monitor_left" class="lamp-row" data-search="monitor lewa light.pokoj_ambientl">
+            <div id="row_monitor_left" class="lamp-row" data-search="monitor left light.desk_left">
               <div class="lamp-row-top">
                 <div class="lamp-identity">
                   <span id="sw_monitor_left" class="glow-orb"></span>
                   <div>
-                    <div class="lamp-name">Monitor Lewa <span class="zone-badge">Ekran L</span> <span id="tel_monitor_left" class="tel-pill">0 ms</span></div>
-                    <div id="sub_monitor_left" class="lamp-sub num">light.pokoj_ambientl</div>
+                    <div class="lamp-name">Monitor Left <span class="zone-badge">Screen L</span> <span id="tel_monitor_left" class="tel-pill">0 ms</span></div>
+                    <div id="sub_monitor_left" class="lamp-sub num">light.desk_left</div>
                   </div>
                 </div>
                 <div class="lamp-actions">
-                  <button class="btn btn-sm" onclick="identifyLight('monitor_left')" title="Mignij lampą">Mignij</button>
-                  <button class="btn btn-sm" onclick="toggleCalibDrawer('monitor_left')">Kalibracja</button>
-                  <label class="switch" aria-label="Włącz lub wyłącz Monitor Lewa">
+                  <button class="btn btn-sm" onclick="identifyLight('monitor_left')" title="Identify light">Identify</button>
+                  <button class="btn btn-sm" onclick="toggleCalibDrawer('monitor_left')">Calibration</button>
+                  <label class="switch" aria-label="Toggle Monitor Left">
                     <input id="en_monitor_left" type="checkbox" checked onchange="toggleMonitor('left', this.checked)">
                     <span class="switch-track"></span>
                   </label>
@@ -3078,26 +3079,26 @@
               </div>
               <div class="lamp-sliders single">
                 <div class="field">
-                  <div class="field-head"><span>Skala jasności (Ambient / Bias)</span><span id="vbri_monitor_left" class="field-val">100%</span></div>
+                  <div class="field-head"><span>Brightness Scale (Ambient / Bias)</span><span id="vbri_monitor_left" class="field-val">100%</span></div>
                   <input id="bri_monitor_left" type="range" min="0" max="100" step="5" value="100" oninput="updateMonitor('left', this.value / 100)">
                 </div>
               </div>
               <div id="calib_monitor_left" class="calib-drawer hidden"></div>
             </div>
 
-            <div id="row_monitor_right" class="lamp-row" data-search="monitor prawa light.pokoj_ambientr">
+            <div id="row_monitor_right" class="lamp-row" data-search="monitor right light.desk_right">
               <div class="lamp-row-top">
                 <div class="lamp-identity">
                   <span id="sw_monitor_right" class="glow-orb"></span>
                   <div>
-                    <div class="lamp-name">Monitor Prawa <span class="zone-badge">Ekran P</span> <span id="tel_monitor_right" class="tel-pill">0 ms</span></div>
-                    <div id="sub_monitor_right" class="lamp-sub num">light.pokoj_ambientr</div>
+                    <div class="lamp-name">Monitor Right <span class="zone-badge">Screen R</span> <span id="tel_monitor_right" class="tel-pill">0 ms</span></div>
+                    <div id="sub_monitor_right" class="lamp-sub num">light.desk_right</div>
                   </div>
                 </div>
                 <div class="lamp-actions">
-                  <button class="btn btn-sm" onclick="identifyLight('monitor_right')" title="Mignij lampą">Mignij</button>
-                  <button class="btn btn-sm" onclick="toggleCalibDrawer('monitor_right')">Kalibracja</button>
-                  <label class="switch" aria-label="Włącz lub wyłącz Monitor Prawa">
+                  <button class="btn btn-sm" onclick="identifyLight('monitor_right')" title="Identify light">Identify</button>
+                  <button class="btn btn-sm" onclick="toggleCalibDrawer('monitor_right')">Calibration</button>
+                  <label class="switch" aria-label="Toggle Monitor Right">
                     <input id="en_monitor_right" type="checkbox" checked onchange="toggleMonitor('right', this.checked)">
                     <span class="switch-track"></span>
                   </label>
@@ -3105,7 +3106,7 @@
               </div>
               <div class="lamp-sliders single">
                 <div class="field">
-                  <div class="field-head"><span>Skala jasności (Ambient / Bias)</span><span id="vbri_monitor_right" class="field-val">100%</span></div>
+                  <div class="field-head"><span>Brightness Scale (Ambient / Bias)</span><span id="vbri_monitor_right" class="field-val">100%</span></div>
                   <input id="bri_monitor_right" type="range" min="0" max="100" step="5" value="100" oninput="updateMonitor('right', this.value / 100)">
                 </div>
               </div>
@@ -3117,9 +3118,9 @@
         <div class="glass-card deck-card">
           <div class="deck-header">
             <div>
-              <h3 class="deck-title">Oświetlenie pokoju</h3>
+              <h3 class="deck-title">Room Lighting</h3>
             </div>
-            <span id="roomCountPill" class="pill magenta num">3 lampy</span>
+            <span id="roomCountPill" class="pill magenta num">3 lights</span>
           </div>
           <div id="roomLightsList" class="lamp-list"></div>
         </div>
@@ -3127,20 +3128,20 @@
     </section>
 
     <!-- ==========================================
-         PODSTRONA 6: KALIBRACJA LED
+         PAGE: LED CALIBRATION
          ========================================== -->
-    <section id="page-calibration" class="page-view" aria-label="Kalibracja LED">
+    <section id="page-calibration" class="page-view" aria-label="LED Calibration">
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Balans bieli (LED Gain)</h3>
+            <h3 class="deck-title">White Balance (LED Gain)</h3>
           </div>
-          <span id="testBadge" class="pill ok hidden">Tryb testowy</span>
+          <span id="testBadge" class="pill ok hidden">Test Mode</span>
         </div>
 
         <div id="calibPreviewBox" class="calib-preview-box">
           <div>
-            <strong style="font-size:13.5px;color:#081028;">Podgląd mnożnika bieli (LED White Point)</strong>
+            <strong style="font-size:13.5px;color:#081028;">LED White Point Multiplier Preview</strong>
             <div id="calibPreviewTxt" class="num" style="font-size:11.5px;color:rgba(8,16,40,0.75);">R 0.85 · G 1.00 · B 1.00</div>
           </div>
           <button class="btn btn-sm" style="background:rgba(8,16,40,0.82);" onclick="resetGain()">Reset 1.0</button>
@@ -3148,15 +3149,15 @@
 
         <div class="grid-3">
           <div class="field">
-            <div class="field-head"><span>Kanał czerwony (R)</span><span id="v_gain_r" class="field-val">0.85</span></div>
+            <div class="field-head"><span>Red Channel (R)</span><span id="v_gain_r" class="field-val">0.85</span></div>
             <input id="gain_r" type="range" min="0.40" max="1.00" step="0.02" value="0.85" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Kanał zielony (G)</span><span id="v_gain_g" class="field-val">1.0</span></div>
+            <div class="field-head"><span>Green Channel (G)</span><span id="v_gain_g" class="field-val">1.0</span></div>
             <input id="gain_g" type="range" min="0.40" max="1.00" step="0.02" value="1.0" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Kanał niebieski (B)</span><span id="v_gain_b" class="field-val">1.0</span></div>
+            <div class="field-head"><span>Blue Channel (B)</span><span id="v_gain_b" class="field-val">1.0</span></div>
             <input id="gain_b" type="range" min="0.40" max="1.00" step="0.02" value="1.0" oninput="pushCfg()">
           </div>
         </div>
@@ -3165,93 +3166,93 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Wzorce testowe</h3>
+            <h3 class="deck-title">Test Patterns</h3>
           </div>
         </div>
         <div class="btn-cluster">
-          <button id="t_dark_blue" class="btn" onclick="setTest('dark_blue')">Test: Ciemny niebieski</button>
-          <button id="t_dark_grey" class="btn" onclick="setTest('dark_grey')">Test: Ciemnoszary</button>
-          <button id="t_pure_blue" class="btn" onclick="setTest('pure_blue')">Test: Czysty niebieski</button>
-          <button id="t_white" class="btn" onclick="setTest('white')">Test: Biel referencyjna</button>
-          <button class="btn btn-cta" onclick="setTest(null)">Wróć do aktywnego trybu</button>
+          <button id="t_dark_blue" class="btn" onclick="setTest('dark_blue')">Test: Dark Blue</button>
+          <button id="t_dark_grey" class="btn" onclick="setTest('dark_grey')">Test: Dark Gray</button>
+          <button id="t_pure_blue" class="btn" onclick="setTest('pure_blue')">Test: Pure Blue</button>
+          <button id="t_white" class="btn" onclick="setTest('white')">Test: Reference White</button>
+          <button class="btn btn-cta" onclick="setTest(null)">Return to Active Mode</button>
         </div>
       </div>
     </section>
 
     <footer class="footer-strip">
-      <span id="msg">Gotowy</span>
-      <span id="entities" class="num">light.pokoj_ambientl · light.pokoj_ambientr</span>
+      <span id="msg">Ready</span>
+      <span id="entities" class="num">light.desk_left · light.desk_right</span>
     </footer>
   </main>
 </div>
 <script>
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VIZ_STYLES = [
-  ["bars", "Słupki"],
-  ["wave", "Fala"],
+  ["bars", "Bars"],
+  ["wave", "Wave"],
   ["aura", "Aura"]
 ];
 const QUICK_DOT_ROLES = [
   ["wash", "Wash"],
   ["bass", "Bass"],
-  ["melody", "Melodia"],
+  ["melody", "Melody"],
   ["hihat", "Hi-Hat"],
   ["strobe", "Strobe"],
   ["ping_pong_l", "Ping-Pong L"],
-  ["ping_pong_r", "Ping-Pong P"]
+  ["ping_pong_r", "Ping-Pong R"]
 ];
 let openLampDotPopId = null;
 let hotkeysRendered = false;
 
 const PAGE_META = {
   lights: {
-    title: "Światła",
-    subtitle: "Sterowanie kolorami, bielą i jasnością lamp"
+    title: "Lights",
+    subtitle: "Direct color, white temperature, and brightness control"
   },
   dashboard: {
     title: "Ambient Light",
-    subtitle: "Przegląd oświetlenia i telemetria stref"
+    subtitle: "Lighting overview and zone telemetry"
   },
   ambient: {
-    title: "Ambient Ekranu",
-    subtitle: "Próbkowanie krawędzi ekranu i kontrola cieni"
+    title: "Screen Ambient",
+    subtitle: "Screen edge sampling and shadow control"
   },
   bias: {
     title: "Bias Lighting",
-    subtitle: "Stałe światło tła dopasowane do pory dnia"
+    subtitle: "Steady background light adapted to time of day"
   },
   music: {
     title: "Music Sync",
-    subtitle: "Synchronizacja świateł z muzyką"
+    subtitle: "Real-time audio lighting synchronization"
   },
-  accent: { title: "Motyw Wiodący", subtitle: "Wiodące kolory ekranu" },
+  accent: { title: "Dominant Accent", subtitle: "Dominant screen colors" },
   scenes: {
-    title: "Sceny i Fokus",
-    subtitle: "Animacje świetlne, Pomodoro i powiadomienia"
+    title: "Scenes & Focus",
+    subtitle: "Lighting animations, Pomodoro timer, and notifications"
   },
   room: {
-    title: "Mapa pokoju",
-    subtitle: "Rozmieszczenie lamp i strefy ekranu 16:9"
+    title: "Room Map",
+    subtitle: "Light placement and 16:9 screen zones"
   },
   profiles: {
-    title: "Auto-Profile",
-    subtitle: "Przełączanie trybu na podstawie aktywnej aplikacji"
+    title: "Auto-Profiles",
+    subtitle: "Switch modes automatically based on the active app"
   },
   zones: {
-    title: "Strefy i reakcja",
-    subtitle: "Jasność i szybkość reakcji per lampa"
+    title: "Zones & Response",
+    subtitle: "Per-light brightness scale and response speed"
   },
   calibration: {
-    title: "Kalibracja LED",
-    subtitle: "Balans bieli RGB i wzorce testowe"
+    title: "LED Calibration",
+    subtitle: "RGB white balance and test patterns"
   }
 };
 
 const MUSIC_LIGHT_LABELS = {
-  monitor_left: "Monitor Lewa",
-  monitor_right: "Monitor Prawa",
-  room_right: "Lampa Boczna",
-  room_back_top: "Lampka Tylna"
+  monitor_left: "Monitor Left",
+  monitor_right: "Monitor Right",
+  room_right: "Side Lamp",
+  room_back_top: "Back Lamp"
 };
 
 function getMusicLightLabel(lid) {
@@ -3263,16 +3264,16 @@ function getMusicLightLabel(lid) {
 }
 
 const ROLE_OPTIONS = [
-  ["wash", "Wash (Tło / Płynna)"],
-  ["bass", "Bass Punch (Stopa/808)"],
-  ["melody", "Melody (Wokal/Środek)"],
-  ["hihat", "Hi-Hat / Werbel (Góra)"],
+  ["wash", "Wash (Background / Smooth)"],
+  ["bass", "Bass Punch (Kick / 808)"],
+  ["melody", "Melody (Vocals / Mid)"],
+  ["hihat", "Hi-Hat / Snare (Highs)"],
   ["strobe", "Strobe / Blinder (Drop)"],
-  ["ping_pong_l", "Ping-Pong Lewa"],
-  ["ping_pong_r", "Ping-Pong Prawa"],
-  ["chase", "Room Chase (Fala)"],
-  ["stereo_l", "Stereo Lewy Kanał"],
-  ["stereo_r", "Stereo Prawy Kanał"]
+  ["ping_pong_l", "Ping-Pong Left"],
+  ["ping_pong_r", "Ping-Pong Right"],
+  ["chase", "Room Chase (Wave)"],
+  ["stereo_l", "Stereo Left Channel"],
+  ["stereo_r", "Stereo Right Channel"]
 ];
 
 const TEST_COLORS = {
@@ -3348,11 +3349,11 @@ let currentPage = "lights";
 let lastState = null;
 
 /* =========================================================
-   SILNIK WYKRESÓW 60 FPS (requestAnimationFrame + interpolacja)
+   60 FPS CHART ENGINE (requestAnimationFrame + interpolation)
    ========================================================= */
 const WAVE_POINTS = 34;
 const SPARK_POINTS = 28;
-const SAMPLE_INTERVAL = 0.085; // 11.7 próbek/s z subpikselowym płynnym przesuwem
+const SAMPLE_INTERVAL = 0.085; // 11.7 samples/s with subpixel smooth scroll
 
 const anim = {
   lastTs: 0,
@@ -3409,8 +3410,8 @@ const demoState = {
   left: { entity_id: "light.desk_left", enabled: true, brightness_scale: 1.0, rgb: [203, 60, 255], brightness: 196 },
   right: { entity_id: "light.desk_right", enabled: true, brightness_scale: 1.0, rgb: [0, 194, 255], brightness: 188 },
   room_lights: [
-    { id: "room_right", name: "Lampa boczna", entity_id: "light.room_side", role_label: "Bok P", enabled: true, brightness_scale: 0.65, smoothing_scale: 0.45, rgb: [64, 156, 255], brightness: 138 },
-    { id: "room_back_top", name: "Lampka tylna", entity_id: "light.room_back", role_label: "Tył / Góra", enabled: true, brightness_scale: 0.55, smoothing_scale: 0.50, rgb: [164, 82, 255], brightness: 118 },
+    { id: "room_right", name: "Side Lamp", entity_id: "light.room_side", role_label: "Side R", enabled: true, brightness_scale: 0.65, smoothing_scale: 0.45, rgb: [64, 156, 255], brightness: 138 },
+    { id: "room_back_top", name: "Back Lamp", entity_id: "light.room_back", role_label: "Back / Top", enabled: true, brightness_scale: 0.55, smoothing_scale: 0.50, rgb: [164, 82, 255], brightness: 118 },
     { id: "moodlight", name: "Moodlight", entity_id: "light.moodlight", role_label: "Moodlight", enabled: true, brightness_scale: 0.70, smoothing_scale: 0.40, rgb: [215, 76, 245], brightness: 154 }
   ],
   music_telemetry: {
@@ -3440,7 +3441,7 @@ const demoState = {
 };
 
 /* =========================================================
-   ROUTER PODSTRON SPA (#dashboard, #zones, #calibration...)
+   SPA PAGE ROUTER (#lights, #dashboard, #zones, #calibration...)
    ========================================================= */
 function navigate(page, pushHash = true) {
   if (!PAGE_META[page]) page = "dashboard";
@@ -3519,12 +3520,12 @@ function renderRecentSearches() {
   pop.innerHTML = "";
   const head = document.createElement("div");
   head.className = "recent-search-head";
-  head.innerHTML = `<span>Ostatnio wyszukiwane</span>`;
+  head.innerHTML = `<span>Recent searches</span>`;
   if (items.length) {
     const clr = document.createElement("button");
     clr.type = "button";
     clr.className = "recent-search-clear";
-    clr.textContent = "Wyczyść";
+    clr.textContent = "Clear";
     clr.addEventListener("mousedown", (ev) => { ev.preventDefault(); clearRecentSearches(); });
     head.appendChild(clr);
   }
@@ -3533,7 +3534,7 @@ function renderRecentSearches() {
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "recent-search-empty";
-    empty.textContent = "Brak ostatnich wyszukiwań";
+    empty.textContent = "No recent searches";
     pop.appendChild(empty);
     return;
   }
@@ -3549,7 +3550,7 @@ function renderRecentSearches() {
     const del = document.createElement("button");
     del.type = "button";
     del.className = "recent-search-del";
-    del.title = "Usuń z historii";
+    del.title = "Remove from history";
     del.textContent = "×";
     del.addEventListener("mousedown", (ev) => {
       ev.preventDefault();
@@ -3613,7 +3614,7 @@ function filterLamps(query) {
 }
 
 /* =========================================================
-   KOMUNIKACJA WEBSOCKET + TRYB PODGLĄDU
+   WEBSOCKET COMMUNICATION + DEMO PREVIEW MODE
    ========================================================= */
 function sendCommand(payload) {
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -3786,7 +3787,7 @@ function startDemoLoop() {
 }
 
 /* =========================================================
-   RYSOWANIE CANVAS 60 FPS (SUBPIKSELOWY SCROLL + LERP)
+   60 FPS CANVAS RENDERING (SUBPIXEL SCROLL + LERP)
    ========================================================= */
 function prepCanvas(canvas) {
   const rect = canvas.getBoundingClientRect();
@@ -3872,7 +3873,7 @@ function drawSmoothSpline(frac) {
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    /* Punkt śledzący na prawej krawędzi live */
+    /* Live tracking dot on right edge */
     const tipY = padT + plotH - (Math.max(0, Math.min(100, liveTip)) / 100) * plotH;
     ctx.beginPath();
     ctx.arc(padL + plotW - 3, tipY, 4, 0, Math.PI * 2);
@@ -4034,14 +4035,14 @@ function tickAnimation(ts) {
 }
 
 /* =========================================================
-   BUDOWANIE WIDOKÓW DYNAMICZNYCH (LAMPY, CHOREOGRAFIA)
+   DYNAMIC VIEW BUILDERS (LIGHTS, CHOREOGRAPHY)
    ========================================================= */
 function buildQuickLamps(s) {
   const grid = document.getElementById("quickLampsGrid");
   if (!grid) return;
   const items = [
-    { key: "mon_left", name: "Monitor Lewa", sub: "Ekran L", click: () => toggleMonitor("left", !(lastState?.left?.enabled)) },
-    { key: "mon_right", name: "Monitor Prawa", sub: "Ekran P", click: () => toggleMonitor("right", !(lastState?.right?.enabled)) },
+    { key: "mon_left", name: "Monitor Left", sub: "Screen L", click: () => toggleMonitor("left", !(lastState?.left?.enabled)) },
+    { key: "mon_right", name: "Monitor Right", sub: "Screen R", click: () => toggleMonitor("right", !(lastState?.right?.enabled)) },
     ...(s.room_lights || []).map(l => ({
       key: `rm_${l.id}`,
       name: l.name,
@@ -4088,7 +4089,7 @@ function updateQuickLamp(key, enabled, globalEnabled, rgb, bri) {
 function buildRoomLights(lights) {
   const container = document.getElementById("roomLightsList");
   container.innerHTML = "";
-  document.getElementById("roomCountPill").textContent = `${lights.length} ${lights.length === 1 ? "lampa" : "lampy"}`;
+  document.getElementById("roomCountPill").textContent = `${lights.length} ${lights.length === 1 ? "light" : "lights"}`;
 
   for (const l of lights) {
     const safeId = escapeHtml(l.id);
@@ -4106,9 +4107,9 @@ function buildRoomLights(lights) {
           </div>
         </div>
         <div class="lamp-actions">
-          <button id="idbtn_room_${safeId}" type="button" class="btn btn-sm" title="Mignij lampą">Mignij</button>
-          <button id="calbtn_room_${safeId}" type="button" class="btn btn-sm">Kalibracja</button>
-          <label class="switch" aria-label="Włącz lub wyłącz ${escapeHtml(l.name)}">
+          <button id="idbtn_room_${safeId}" type="button" class="btn btn-sm" title="Identify light">Identify</button>
+          <button id="calbtn_room_${safeId}" type="button" class="btn btn-sm">Calibration</button>
+          <label class="switch" aria-label="Toggle ${escapeHtml(l.name)}">
             <input id="en_room_${safeId}" type="checkbox">
             <span class="switch-track"></span>
           </label>
@@ -4116,11 +4117,11 @@ function buildRoomLights(lights) {
       </div>
       <div class="lamp-sliders">
         <div class="field">
-          <div class="field-head"><span>Jasność</span><span id="vbri_room_${safeId}" class="field-val">50%</span></div>
+          <div class="field-head"><span>Brightness</span><span id="vbri_room_${safeId}" class="field-val">50%</span></div>
           <input id="bri_room_${safeId}" type="range" min="0" max="100" step="5">
         </div>
         <div class="field">
-          <div class="field-head"><span>Reakcja</span><span id="vsmo_room_${safeId}" class="field-val">40%</span></div>
+          <div class="field-head"><span>Response</span><span id="vsmo_room_${safeId}" class="field-val">40%</span></div>
           <input id="smo_room_${safeId}" type="range" min="10" max="100" step="5">
         </div>
       </div>
@@ -4154,18 +4155,18 @@ function buildMusicLightsUI(lightsMap) {
         <strong style="font-size:13px;">${escapeHtml(getMusicLightLabel(lid))}</strong>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <select id="ml_role_${safeLid}">${opts}</select>
-          <label class="color-picker-wrap" style="padding:3px 7px;" title="Opcjonalny stały kolor tej lampy">
+          <label class="color-picker-wrap" style="padding:3px 7px;" title="Optional fixed color for this light">
             <input id="ml_col_${safeLid}" type="color" value="${rgbToHex(cfg.custom_color || [255, 255, 255])}">
-            <span id="ml_col_tag_${safeLid}" style="font-size:10.5px;">${cfg.custom_color ? "Stały" : "Paleta"}</span>
+            <span id="ml_col_tag_${safeLid}" style="font-size:10.5px;">${cfg.custom_color ? "Fixed" : "Palette"}</span>
           </label>
-          <button id="ml_col_rst_${safeLid}" type="button" class="btn btn-sm" style="padding:4px 7px;font-size:10.5px;" title="Wróć do kolorów sceny">↺</button>
+          <button id="ml_col_rst_${safeLid}" type="button" class="btn btn-sm" style="padding:4px 7px;font-size:10.5px;" title="Reset to scene palette">↺</button>
           <label class="check-pill" style="padding:5px 10px;font-size:11.5px;">
             <input id="ml_lock_${safeLid}" type="checkbox">
             Anti-Flicker
           </label>
-          <label class="check-pill" style="padding:5px 10px;font-size:11.5px;" title="W trybach Strobe i Ping-Pong tylko szybko włącza i wyłącza lampę bez zmiany kolorów">
+          <label class="check-pill" style="padding:5px 10px;font-size:11.5px;" title="In Strobe and Ping-Pong roles, rapidly toggle power ON/OFF without changing colors">
             <input id="ml_onoff_${safeLid}" type="checkbox">
-            Strobe/PP WŁ/WYŁ
+            Strobe/PP ON/OFF
           </label>
         </div>
       </div>
@@ -4183,7 +4184,7 @@ function buildMusicLightsUI(lightsMap) {
           <input id="ml_rel_${safeLid}" type="range" min="0.03" max="0.50" step="0.01">
         </div>
         <div class="field">
-          <div class="field-head"><span>Limit Hz</span><span id="vml_hz_${safeLid}" class="field-val">${escapeHtml(cfg.max_hz)}</span></div>
+          <div class="field-head"><span>Rate Limit (Hz)</span><span id="vml_hz_${safeLid}" class="field-val">${escapeHtml(cfg.max_hz)}</span></div>
           <input id="ml_hz_${safeLid}" type="range" min="1.0" max="12.0" step="0.5">
         </div>
       </div>
@@ -4200,13 +4201,13 @@ function buildMusicLightsUI(lightsMap) {
     const colEl = document.getElementById(`ml_col_${lid}`);
     if (colEl) colEl.addEventListener("input", (ev) => {
       const tag = document.getElementById(`ml_col_tag_${lid}`);
-      if (tag) tag.textContent = "Stały";
+      if (tag) tag.textContent = "Fixed";
       sendCommand({ action: "music_light_update", id: lid, patch: { custom_color: ev.target.value } });
     });
     const rstColEl = document.getElementById(`ml_col_rst_${lid}`);
     if (rstColEl) rstColEl.addEventListener("click", () => {
       const tag = document.getElementById(`ml_col_tag_${lid}`);
-      if (tag) tag.textContent = "Paleta";
+      if (tag) tag.textContent = "Palette";
       sendCommand({ action: "music_light_update", id: lid, patch: { custom_color: null } });
     });
   }
@@ -4232,10 +4233,10 @@ function renderMonitorRow(side, info, globalEnabled) {
   const sub = document.getElementById(`sub_monitor_${side}`);
   if (sub) {
     sub.textContent = info.available === false
-      ? `${info.entity_id} · niedostępna w HA (pauza)`
+      ? `${info.entity_id} · unavailable in HA (paused)`
       : info.enabled
         ? `${info.entity_id} · RGB(${info.rgb.join(",")}) · ${info.brightness}`
-        : `${info.entity_id} · wyłączona`;
+        : `${info.entity_id} · disabled`;
   }
 
   const enEl = document.getElementById(`en_monitor_${side}`);
@@ -4331,7 +4332,7 @@ function renderMusicState(s) {
   setTxt("mKickTxt", `${kickPct}%`);
   setTxt("mVocalsTxt", `${vocalsPct}%`);
   setTxt("mHihatTxt", `${hihatPct}%`);
-  setTxt("mStereoTxt", `L ${stLPct}% / P ${stRPct}%`);
+  setTxt("mStereoTxt", `L ${stLPct}% / R ${stRPct}%`);
   setTxt("mStereoPageTxt", `${stLPct} / ${stRPct}`);
 
   const audioPill = document.getElementById("musicAudioLivePill");
@@ -4340,25 +4341,25 @@ function renderMusicState(s) {
   const isMusicRunning = isMusicMode && s.enabled;
   if (audioPill) {
     if (!isMusicMode) {
-      audioPill.textContent = "Tryb Music nieaktywny";
+      audioPill.textContent = "Music Mode Inactive";
       audioPill.className = "pill warn";
     } else if (t.active && s.enabled) {
       audioPill.textContent = "AUDIO LIVE";
       audioPill.className = "pill ok";
     } else if (t.active && !s.enabled) {
-      audioPill.textContent = "AUDIO LIVE · PAUZA LAMP";
+      audioPill.textContent = "AUDIO LIVE · LIGHTS PAUSED";
       audioPill.className = "pill cyan";
     } else if (!s.enabled) {
-      audioPill.textContent = "Synchronizacja wstrzymana";
+      audioPill.textContent = "Sync Paused";
       audioPill.className = "pill warn";
     } else {
-      audioPill.textContent = "CISZA / PAUZA";
+      audioPill.textContent = "SILENCE / PAUSED";
       audioPill.className = "pill cyan";
     }
   }
   if (quickActBtn) quickActBtn.classList.toggle("hidden", isMusicRunning);
 
-  const beatLabel = `Bit ${t.beat_in_bar}/${t.color_change_beats}`;
+  const beatLabel = `Beat ${t.beat_in_bar}/${t.color_change_beats}`;
   setTxt("mBeatBadge", t.bpm ? `${t.bpm} BPM` : beatLabel);
   setTxt("mBeatBadge2", beatLabel);
   setTxt("mBpmBadge", `${t.bpm || 0} BPM`);
@@ -4378,7 +4379,7 @@ function renderMusicState(s) {
       srcEl.textContent = ca.source === "spotify" ? "SPOTIFY" : ca.source === "apple_music" ? "APPLE MUSIC" : "NOW PLAYING";
     }
     if (titleEl) {
-      titleEl.textContent = ca.track || "Brak odtwarzania";
+      titleEl.textContent = ca.track || "Nothing Playing";
     }
     if (artEl) {
       artEl.textContent = ca.artist || (ca.track ? "macOS" : "Spotify / Apple Music");
@@ -4386,7 +4387,7 @@ function renderMusicState(s) {
     if (useBtn) {
       const isCoverPal = (ms.palette === "cover_art");
       useBtn.className = "btn btn-sm " + (isCoverPal ? "btn-active" : "");
-      useBtn.textContent = isCoverPal ? "Paleta okładki ✓" : "Paleta okładki";
+      useBtn.textContent = isCoverPal ? "Cover Palette ✓" : "Cover Palette";
     }
 
     const coverSrc = ca.has_artwork
@@ -4448,8 +4449,8 @@ function renderMusicState(s) {
     musicSynced = false;
   }
 
-  const secNames = { silence: "CISZA", calm: "ZWROTKA", buildup: "BUILDUP", pre_drop: "PRE-DROP", drop: "DROP" };
-  const secText = s.mode === "music" ? (t.strobe_firing ? "STROBE!" : (secNames[t.section] || t.section)) : "SYNK";
+  const secNames = { silence: "SILENCE", calm: "VERSE", buildup: "BUILDUP", pre_drop: "PRE-DROP", drop: "DROP" };
+  const secText = s.mode === "music" ? (t.strobe_firing ? "STROBE!" : (secNames[t.section] || t.section)) : "SYNC";
   const secClass = "pill " + (t.strobe_firing ? "err" : t.section === "drop" ? "ok" : (t.section === "buildup" || t.section === "pre_drop") ? "warn" : "ok");
   for (const id of ["mSectionBadge", "mSectionBadge2"]) {
     const el = document.getElementById(id);
@@ -4501,7 +4502,7 @@ function renderMusicState(s) {
       const colEl = document.getElementById(`ml_col_${lid}`);
       const colTag = document.getElementById(`ml_col_tag_${lid}`);
       if (colEl) colEl.value = rgbToHex(cfg.custom_color || [255, 255, 255]);
-      if (colTag) colTag.textContent = cfg.custom_color ? "Stały" : "Paleta";
+      if (colTag) colTag.textContent = cfg.custom_color ? "Fixed" : "Palette";
       const minEl = document.getElementById(`ml_min_${lid}`);
       if (minEl) { minEl.value = cfg.min_brightness; document.getElementById(`vml_min_${lid}`).textContent = cfg.min_brightness; }
       const maxEl = document.getElementById(`ml_max_${lid}`);
@@ -4521,11 +4522,11 @@ function renderState(s) {
   const haPill = document.getElementById("haStatus");
   const haText = document.getElementById("kpiHaText");
   if (liveBackendConnected) {
-    haText.textContent = s.ha_connected ? "Połączono" : "Rozłączono";
+    haText.textContent = s.ha_connected ? "Connected" : "Disconnected";
     haPill.textContent = s.ha_connected ? "ONLINE" : "OFFLINE";
     haPill.className = "pill " + (s.ha_connected ? "ok" : "err");
   } else {
-    haText.textContent = "Podgląd HTML";
+    haText.textContent = "HTML Preview";
     haPill.textContent = "DEMO";
     haPill.className = "pill warn";
   }
@@ -4547,7 +4548,7 @@ function renderState(s) {
   document.getElementById("kpiLamps").textContent = `${activeCount} / ${allLights.length}`;
   document.getElementById("navZonesCount").textContent = `${activeCount}/${allLights.length}`;
   const lBadge = document.getElementById("kpiLampsBadge");
-  lBadge.textContent = s.enabled ? "AKTYWNE" : "PAUZA";
+  lBadge.textContent = s.enabled ? "ACTIVE" : "PAUSED";
   lBadge.className = "pill " + (s.enabled ? "ok" : "warn");
 
   const avgBri = Math.round(allLights.reduce((acc, x) => acc + (x.enabled ? x.brightness : 0), 0) / Math.max(1, allLights.length) / 2.55);
@@ -4562,13 +4563,13 @@ function renderState(s) {
   } else if (s.mode === "music") {
     const mt = s.music_telemetry || {};
     cropEl.textContent = `Kick ${mt.kick_pct || 0}%`;
-    stripTag.textContent = `STEREO FFT · BIT ${mt.beat_in_bar || 1}/${mt.color_change_beats || 8}`;
+    stripTag.textContent = `STEREO FFT · BEAT ${mt.beat_in_bar || 1}/${mt.color_change_beats || 8}`;
   } else if (crop.top || crop.bottom || crop.left || crop.right) {
-    cropEl.textContent = `G${crop.top}% D${crop.bottom}%`;
-    stripTag.textContent = `CROP: G${crop.top}% D${crop.bottom}% L${crop.left}% P${crop.right}%`;
+    cropEl.textContent = `T${crop.top}% B${crop.bottom}%`;
+    stripTag.textContent = `CROP: T${crop.top}% B${crop.bottom}% L${crop.left}% R${crop.right}%`;
   } else {
-    cropEl.textContent = "Pasy: brak";
-    stripTag.textContent = "16:9 · PEŁNY KADR";
+    cropEl.textContent = "Bars: none";
+    stripTag.textContent = "16:9 · FULL FRAME";
   }
 
   document.getElementById("biasActiveK").textContent = `${s.bias_active_kelvin}K`;
@@ -4583,23 +4584,23 @@ function renderState(s) {
   }
 
   const btn = document.getElementById("toggleBtn");
-  btn.textContent = s.enabled ? "Synchronizacja: ON" : "Synchronizacja: OFF";
+  btn.textContent = s.enabled ? "Sync: ON" : "Sync: OFF";
   btn.className = s.enabled ? "btn btn-cta" : "btn btn-cta is-off";
   btn.setAttribute("aria-pressed", String(Boolean(s.enabled)));
 
-  const headlines = { ambient: "Ambient Ekranu", bias: "Bias Lighting", music: "Music Sync FFT", accent: "Motyw Wiodący", scenes: "Sceny OKLCH" };
+  const headlines = { ambient: "Screen Ambient", bias: "Bias Lighting", music: "Music Sync FFT", accent: "Dominant Accent", scenes: "OKLCH Scenes" };
   document.getElementById("heroHeadline").textContent = s.test_mode ? `Test: ${s.test_mode}` : (headlines[s.mode] || "Ambient");
   const hp = document.getElementById("heroStatusPill");
-  hp.textContent = s.enabled ? "AKTYWNY" : "WSTRZYMANY";
+  hp.textContent = s.enabled ? "ACTIVE" : "PAUSED";
   hp.className = "pill " + (s.enabled ? "ok" : "warn");
 
-  /* Zielona kropka aktywnego trybu w sidebarze + przyciski aktywacji na podstronach */
+  /* Active mode green dot in sidebar + activate buttons on subpages */
   for (const [m, pillId, navId, actId, label] of [
     ["ambient", "modeAmbient", "nav-ambient", "activateAmbientBtn", "Ambient"],
     ["bias", "modeBias", "nav-bias", "activateBiasBtn", "Bias"],
     ["music", "modeMusic", "nav-music", "activateMusicBtn", "Music"],
-    ["accent", "modeAccent", "nav-accent", "activateAccentBtn", "Motyw"],
-    ["scenes", "modeScenes", "nav-scenes", "activateScenesBtn", "Sceny"]
+    ["accent", "modeAccent", "nav-accent", "activateAccentBtn", "Accent"],
+    ["scenes", "modeScenes", "nav-scenes", "activateScenesBtn", "Scenes"]
   ]) {
     const active = s.mode === m;
     const pEl = document.getElementById(pillId);
@@ -4608,7 +4609,7 @@ function renderState(s) {
     if (nEl) nEl.classList.toggle("is-running", active && s.enabled);
     const aEl = document.getElementById(actId);
     if (aEl) {
-      aEl.textContent = active ? `Tryb ${label} aktywny ✓` : `Aktywuj tryb ${label}`;
+      aEl.textContent = active ? `${label} Mode Active ✓` : `Activate ${label} Mode`;
       aEl.className = "btn btn-sm " + (active ? "btn-active" : "btn-cta");
     }
   }
@@ -4620,27 +4621,27 @@ function renderState(s) {
 
   paintOrb("orbEdgeL", s.left.enabled, s.enabled, s.left.rgb, s.left.brightness);
   paintOrb("orbEdgeR", s.right.enabled, s.enabled, s.right.rgb, s.right.brightness);
-  document.getElementById("lblL").textContent = s.left.enabled ? `RGB(${lr}, ${lg}, ${lb}) · ${s.left.brightness}` : "Wyłączona";
-  document.getElementById("lblR").textContent = s.right.enabled ? `RGB(${rr}, ${rg}, ${rb}) · ${s.right.brightness}` : "Wyłączona";
+  document.getElementById("lblL").textContent = s.left.enabled ? `RGB(${lr}, ${lg}, ${lb}) · ${s.left.brightness}` : "Disabled";
+  document.getElementById("lblR").textContent = s.right.enabled ? `RGB(${rr}, ${rg}, ${rb}) · ${s.right.brightness}` : "Disabled";
 
   if (lOn) document.getElementById("orbLeft").style.background = `rgb(${lr},${lg},${lb})`;
   if (rOn) document.getElementById("orbRight").style.background = `rgb(${rr},${rg},${rb})`;
 
   if (s.mode === "music" && s.music_telemetry) {
     document.getElementById("calloutValue").textContent = `Kick ${s.music_telemetry.kick_pct}% · Mid ${s.music_telemetry.vocals_pct}%`;
-    document.getElementById("calloutSub").textContent = `Stereo FFT · Paleta ${(s.music_settings?.palette || "").replace("_", " ")}`;
+    document.getElementById("calloutSub").textContent = `Stereo FFT · Palette ${(s.music_settings?.palette || "").replace("_", " ")}`;
   } else {
     document.getElementById("calloutValue").textContent = `L(${lr},${lg},${lb}) · R(${rr},${rg},${rb})`;
-    document.getElementById("calloutSub").textContent = `Oklab EMA ${s.settings?.smoothing ?? 0.3} · Jasność ${avgBri}%`;
+    document.getElementById("calloutSub").textContent = `Oklab EMA ${s.settings?.smoothing ?? 0.3} · Brightness ${avgBri}%`;
   }
 
-  /* Aktualizacja celów (target) dla płynnego silnika 60 FPS */
+  /* Update 60 FPS engine targets */
   const valA = s.mode === "music" && s.music_telemetry ? s.music_telemetry.kick_pct : Math.round((s.left.brightness / 255) * 100);
   const valB = s.mode === "music" && s.music_telemetry ? s.music_telemetry.vocals_pct : Math.round((s.right.brightness / 255) * 100);
   anim.targetA = s.enabled ? valA : 4;
   anim.targetB = s.enabled ? valB : 4;
   anim.targetSpark = s.enabled ? Math.min(100, Math.round((valA + valB) / 2)) : 5;
-  document.getElementById("sparkStat").textContent = `${avgBri}% mocy`;
+  document.getElementById("sparkStat").textContent = `${avgBri}% output`;
 
   if (s.mode === "music" && s.music_telemetry) {
     const t = s.music_telemetry;
@@ -4655,7 +4656,7 @@ function renderState(s) {
       [t.hihat_pct * 0.9, t.kick_pct * 0.65]
     ];
     document.getElementById("barsStat").textContent = `Kick ${t.kick_pct}%`;
-    document.getElementById("barsFootMeta").textContent = "Kick · Mid · Hi-Hat · Stereo L/P";
+    document.getElementById("barsFootMeta").textContent = "Kick · Mid · Hi-Hat · Stereo L/R";
   } else {
     const lampVals = allLights.map(x => x.enabled ? Math.round((x.brightness / 255) * 100) : 6);
     anim.targetBars = [
@@ -4668,11 +4669,11 @@ function renderState(s) {
       [valA, valB],
       [Math.round((s.settings?.saturation_boost ?? 1) * 55), avgBri]
     ];
-    document.getElementById("barsStat").textContent = `${activeCount} stref`;
-    document.getElementById("barsFootMeta").textContent = "L · P · Okno · Nocna · Moodlight";
+    document.getElementById("barsStat").textContent = `${activeCount} ${activeCount === 1 ? "zone" : "zones"}`;
+    document.getElementById("barsFootMeta").textContent = "L · R · Side · Back · Moodlight";
   }
 
-  /* Podstrona Lampy i strefy + szybkie kafelki na Dashboardzie */
+  /* Lights & zones page + quick dashboard chips */
   renderMonitorRow("left", s.left, s.enabled);
   renderMonitorRow("right", s.right, s.enabled);
 
@@ -4699,10 +4700,10 @@ function renderState(s) {
     const sub = document.getElementById(`sub_room_${l.id}`);
     if (sub) {
       sub.textContent = l.available === false
-        ? `${l.entity_id} · niedostępna w HA (pauza)`
+        ? `${l.entity_id} · unavailable in HA (paused)`
         : l.enabled
           ? `${l.entity_id} · RGB(${l.rgb.join(",")}) · ${l.brightness}`
-          : `${l.entity_id} · wyłączona`;
+          : `${l.entity_id} · disabled`;
     }
 
     const enEl = document.getElementById(`en_room_${l.id}`);
@@ -4733,7 +4734,7 @@ function renderState(s) {
 }
 
 /* =========================================================
-   AKCJE UŻYTKOWNIKA
+   USER ACTIONS
    ========================================================= */
 function setTest(name) { sendCommand({ action: "set_test", name }); }
 function toggleMonitor(side, enabled) { sendCommand({ action: "toggle_monitor", side, enabled }); }
@@ -4884,8 +4885,8 @@ function applyPreset(name) {
 function saveConfig() {
   sendCommand({ action: "save" });
   const msg = document.getElementById("msg");
-  msg.textContent = "Zapisano do config.yaml";
-  setTimeout(() => { msg.textContent = "Gotowy"; }, 2500);
+  msg.textContent = "Saved to config.yaml";
+  setTimeout(() => { msg.textContent = "Ready"; }, 2500);
 }
 
 /* LOCAL UI PERSISTENCE */
@@ -4942,15 +4943,15 @@ function initLocalPersistence() {
 }
 
 /* =========================================================
-   PODSTRONA 1: ŚWIATŁA — BEZPOŚREDNIE STEROWANIE
+   PAGE 1: LIGHTS — DIRECT MANUAL CONTROL
    ========================================================= */
 const LIGHT_QUICK_SWATCHES = [
-  ["#ffffff", "Biel"],
-  ["#ffbe76", "Ciepła"],
-  ["#ff2a6d", "Malina"],
-  ["#cb3cff", "Fiolet"],
-  ["#00c2ff", "Cyjan"],
-  ["#14ca74", "Szmaragd"]
+  ["#ffffff", "White"],
+  ["#ffbe76", "Warm"],
+  ["#ff2a6d", "Crimson"],
+  ["#cb3cff", "Violet"],
+  ["#00c2ff", "Cyan"],
+  ["#14ca74", "Emerald"]
 ];
 
 function manualLightCmd(id, payload) {
@@ -4971,8 +4972,8 @@ function renderLightsHub(s) {
   const lights = s.lights && s.lights.length
     ? s.lights
     : [
-        { id: "monitor_left", name: "Monitor Lewa", role_label: "Ekran L", ...s.left },
-        { id: "monitor_right", name: "Monitor Prawa", role_label: "Ekran P", ...s.right },
+        { id: "monitor_left", name: "Monitor Left", role_label: "Screen L", ...s.left },
+        { id: "monitor_right", name: "Monitor Right", role_label: "Screen R", ...s.right },
         ...(s.room_lights || [])
       ];
 
@@ -4980,7 +4981,7 @@ function renderLightsHub(s) {
   if (navCnt) navCnt.textContent = String(lights.length);
   const litCnt = lights.filter(l => (l.brightness || 0) > 0 && l.available !== false).length;
   const sumEl = document.getElementById("lightsOnlineSummary");
-  if (sumEl) sumEl.textContent = `${litCnt} / ${lights.length} świeci`;
+  if (sumEl) sumEl.textContent = `${litCnt} / ${lights.length} on`;
 
   const key = lights.map(l => l.id).join("|");
   if (key !== lightsHubBuiltKey) {
@@ -5001,40 +5002,40 @@ function renderLightsHub(s) {
             <div style="min-width:0;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong style="font-size:14.5px;color:#fff;">${escapeHtml(l.name)}</strong>
-                <span class="zone-badge">${escapeHtml(l.role_label || "Lampa")}</span>
+                <span class="zone-badge">${escapeHtml(l.role_label || "Light")}</span>
                 <span id="lhub_badge_${sid}" class="pill ok" style="font-size:10px;">ONLINE</span>
               </div>
               <div id="lhub_sub_${sid}" class="lamp-sub num">${escapeHtml(l.entity_id || l.id)}</div>
             </div>
           </div>
-          <label class="switch" aria-label="Włącz lub wyłącz ${escapeHtml(l.name)}">
+          <label class="switch" aria-label="Toggle ${escapeHtml(l.name)}">
             <input id="lhub_pwr_${sid}" type="checkbox">
             <span class="switch-track"></span>
           </label>
         </div>
 
         <div class="light-swatches">
-          <label class="color-picker-wrap" style="padding:3px 8px;" title="Wybierz dowolny kolor RGB">
+          <label class="color-picker-wrap" style="padding:3px 8px;" title="Pick any RGB color">
             <input id="lhub_col_${sid}" type="color" value="#ffffff">
-            <span style="font-size:11px;">Kolor</span>
+            <span style="font-size:11px;">Color</span>
           </label>
           ${swHtml}
         </div>
 
         <div class="light-ctrl-sliders">
           <div class="field">
-            <div class="field-head"><span>Jasność</span><span id="lhub_vbri_${sid}" class="field-val">0%</span></div>
+            <div class="field-head"><span>Brightness</span><span id="lhub_vbri_${sid}" class="field-val">0%</span></div>
             <input id="lhub_bri_${sid}" type="range" min="0" max="100" step="2" value="0">
           </div>
           <div class="field">
-            <div class="field-head"><span>Biel (Kelvin)</span><span id="lhub_vk_${sid}" class="field-val">4200K</span></div>
+            <div class="field-head"><span>White (Kelvin)</span><span id="lhub_vk_${sid}" class="field-val">4200K</span></div>
             <input id="lhub_k_${sid}" type="range" min="2700" max="6500" step="100" value="4200">
           </div>
         </div>
 
         <div class="btn-cluster">
-          <button id="lhub_id_${sid}" type="button" class="btn btn-sm">Mignij</button>
-          <button id="lhub_ov_${sid}" type="button" class="btn btn-sm hidden">Zdejmij Override</button>
+          <button id="lhub_id_${sid}" type="button" class="btn btn-sm">Identify</button>
+          <button id="lhub_ov_${sid}" type="button" class="btn btn-sm hidden">Clear Override</button>
         </div>
       `;
       grid.appendChild(card);
@@ -5103,17 +5104,17 @@ function renderLightsHub(s) {
     const badge = document.getElementById(`lhub_badge_${l.id}`);
     if (badge) {
       if (isOffline) { badge.textContent = "OFFLINE HA"; badge.className = "pill err"; }
-      else if (l.overridden) { badge.textContent = "RĘCZNA"; badge.className = "pill magenta"; }
+      else if (l.overridden) { badge.textContent = "MANUAL"; badge.className = "pill magenta"; }
       else if (isLit) { badge.textContent = `${Math.round((bri / 255) * 100)}%`; badge.className = "pill ok"; }
-      else { badge.textContent = "WYŁ"; badge.className = "pill warn"; }
+      else { badge.textContent = "OFF"; badge.className = "pill warn"; }
     }
     const sub = document.getElementById(`lhub_sub_${l.id}`);
     if (sub) {
       sub.textContent = isOffline
-        ? `${l.entity_id || l.id} · niedostępna w Home Assistant`
+        ? `${l.entity_id || l.id} · unavailable in Home Assistant`
         : isLit
           ? `${l.entity_id || l.id} · RGB(${rgb.join(", ")}) · ${bri}/255`
-          : `${l.entity_id || l.id} · wyłączona`;
+          : `${l.entity_id || l.id} · off`;
     }
     const pwr = document.getElementById(`lhub_pwr_${l.id}`);
     if (pwr && document.activeElement !== pwr) pwr.checked = isLit;
@@ -5169,8 +5170,8 @@ function renderAccentState(s) {
   if (!t || !cfg) {
     if (grid) {
       grid.innerHTML = '<div class="radar-card" style="grid-column:1/-1;cursor:default;">'
-        + '<span class="radar-meta"><strong>Brak danych Motywu z backendu</strong>'
-        + '<span>Zrestartuj main.py, jeśli komunikat nie znika</span></span></div>';
+        + '<span class="radar-meta"><strong>No Accent data from backend</strong>'
+        + '<span>Restart main.py if this message persists</span></span></div>';
     }
     return;
   }
@@ -5180,13 +5181,13 @@ function renderAccentState(s) {
   paintOrb("accPriOrb", true, s.enabled, pri, 220);
   paintOrb("accSecOrb", true, s.enabled, sec, 220);
   document.getElementById("accPriTxt").textContent =
-    `RGB(${pri.join(", ")}) · jasność ${t.brightness ?? 0}`;
+    `RGB(${pri.join(", ")}) · brightness ${t.brightness ?? 0}`;
   document.getElementById("accSecTxt").textContent =
-    `RGB(${sec.join(", ")}) · tryb ${cfg.harmony_mode}`;
+    `RGB(${sec.join(", ")}) · mode ${cfg.harmony_mode}`;
 
   const cutEl = document.getElementById("accentCutBadge");
   if (t.frozen_rgb) {
-    cutEl.textContent = "ZAMROŻONY";
+    cutEl.textContent = "FROZEN";
     cutEl.className = "pill magenta num";
   } else if (t.scene_cut) {
     cutEl.textContent = "SCENE CUT!";
@@ -5197,28 +5198,28 @@ function renderAccentState(s) {
   }
 
   document.getElementById("accentAreaBadge").textContent =
-    `Akcent ${(t.accent_area_pct ?? 0).toFixed(2)}%`;
+    `Accent ${(t.accent_area_pct ?? 0).toFixed(2)}%`;
   document.getElementById("unfreezeAccentBtn").classList.toggle("hidden", !t.frozen_rgb);
 
   if (s.mode === "accent" && !s.test_mode) {
     document.getElementById("fpsStatus").textContent = `${(s.actual_fps || 0).toFixed(1)} FPS`;
     document.getElementById("kpiEngineBadge").textContent = "OKLCH";
     document.getElementById("cropStatus").textContent =
-      t.frozen_rgb ? "Zamrożony" : `Akcent ${(t.accent_area_pct ?? 0).toFixed(1)}%`;
+      t.frozen_rgb ? "Frozen" : `Accent ${(t.accent_area_pct ?? 0).toFixed(1)}%`;
     document.getElementById("stripCenterTag").textContent =
-      t.scene_cut ? "OKLCH · SCENE CUT" : `MOTYW WIODĄCY · LUMA ${t.mean_luma_pct ?? 0}%`;
+      t.scene_cut ? "OKLCH · SCENE CUT" : `DOMINANT ACCENT · LUMA ${t.mean_luma_pct ?? 0}%`;
     document.getElementById("calloutValue").textContent =
       `Pri(${pri.join(",")}) · Sec(${sec.join(",")})`;
     document.getElementById("calloutSub").textContent =
-      `OKLCH Motyw · Akcent ${t.accent_area_pct ?? 0}% kadru`;
+      `OKLCH Accent · ${(t.accent_area_pct ?? 0)}% of frame`;
   }
 
   const cands = t.candidates || [];
   if (grid) {
     if (!cands.length) {
       grid.innerHTML = '<div class="radar-card" style="grid-column:1/-1;cursor:default;">'
-        + '<span class="radar-meta"><strong>Brak wyraźnego akcentu barwnego</strong>'
-        + '<span>Obraz czarno-biały lub poniżej Chroma Gate</span></span></div>';
+        + '<span class="radar-meta"><strong>No distinct color accent detected</strong>'
+        + '<span>Grayscale image or below Chroma Gate</span></span></div>';
     } else {
       grid.innerHTML = "";
       cands.forEach((c, i) => {
@@ -5325,7 +5326,7 @@ function resetAccentDefaults() {
   });
 }
 
-/* OVERRIDE, TELEMETRIA, KALIBRACJA, MAPA 2.5D, AUTO-PROFILE, SCENY */
+/* OVERRIDE, TELEMETRY, CALIBRATION, 2.5D ROOM MAP, AUTO-PROFILES, SCENES */
 
 function openMiniWindow() {
   window.open("/mini", "MacAmbientMini", "width=420,height=640,resizable=yes");
@@ -5348,7 +5349,7 @@ function applyMusicAdvancedUI() {
   const btn = document.getElementById("musicAdvToggleBtn");
   if (panel) panel.classList.toggle("hidden", !musicAdvancedOpen);
   if (btn) {
-    btn.textContent = musicAdvancedOpen ? "Ukryj zaawansowane ▴" : "Zaawansowane ▾";
+    btn.textContent = musicAdvancedOpen ? "Hide Advanced ▴" : "Advanced ▾";
     btn.setAttribute("aria-expanded", String(musicAdvancedOpen));
   }
 }
@@ -5378,7 +5379,7 @@ function renderMusicSongProfilesUI(s) {
   const profilesMap = s.music_settings?.song_profiles || {};
   const entries = Object.values(profilesMap);
   const countPill = document.getElementById("songProfilesCountPill");
-  if (countPill) countPill.textContent = `${entries.length} ${entries.length === 1 ? "utwór" : "utworów"}`;
+  if (countPill) countPill.textContent = `${entries.length} ${entries.length === 1 ? "track" : "tracks"}`;
 
   const activeKey = asp?.song_key || "";
   const buildKey = JSON.stringify({ e: entries, a: activeKey });
@@ -5389,7 +5390,7 @@ function renderMusicSongProfilesUI(s) {
   if (!list) return;
   list.innerHTML = "";
   if (!entries.length) {
-    list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:4px 2px;">Brak zapisanych profili.</div>`;
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:4px 2px;">No saved track profiles yet.</div>`;
     return;
   }
   const palNames = {};
@@ -5406,11 +5407,11 @@ function renderMusicSongProfilesUI(s) {
     row.innerHTML = `
       <div class="song-profile-meta">
         <strong>${escapeHtml(title)}</strong>
-        <span>${escapeHtml(palLbl)} · ${escapeHtml(prof.scene || "")} · ${rulesN} reguł</span>
+        <span>${escapeHtml(palLbl)} · ${escapeHtml(prof.scene || "")} · ${rulesN} ${rulesN === 1 ? "rule" : "rules"}</span>
       </div>
       <div class="btn-cluster">
-        <button type="button" class="btn btn-sm sp-load-btn">Wczytaj</button>
-        <button type="button" class="btn btn-sm btn-danger sp-del-btn">Usuń</button>
+        <button type="button" class="btn btn-sm sp-load-btn">Load</button>
+        <button type="button" class="btn btn-sm btn-danger sp-del-btn">Delete</button>
       </div>
     `;
     row.querySelector(".sp-load-btn")?.addEventListener("click", () => {
@@ -5449,7 +5450,7 @@ function togglePaletteEditor(forceState) {
   box.classList.toggle("hidden", !open);
   if (open) {
     if (!editingCustomPaletteId) {
-      document.getElementById("palEditTitle").textContent = "Nowa własna scena kolorystyczna";
+      document.getElementById("palEditTitle").textContent = "New Custom Color Scene";
       document.getElementById("palEditName").value = "";
     }
     buildPaletteLampOverridesUI(lastState?.lights || [], {});
@@ -5491,7 +5492,7 @@ function editCustomPalette(pal) {
   editingCustomPaletteId = pal.id;
   const box = document.getElementById("musicPaletteEditor");
   if (box) box.classList.remove("hidden");
-  document.getElementById("palEditTitle").textContent = `Edycja sceny: ${pal.name}`;
+  document.getElementById("palEditTitle").textContent = `Edit Scene: ${pal.name}`;
   document.getElementById("palEditName").value = pal.name || "";
   const cols = pal.colors || [];
   for (let i = 0; i < 4; i++) {
@@ -5548,8 +5549,8 @@ function renderMusicPalettesUI(s) {
       <div class="palette-card-top">
         <strong>${escapeHtml(idxLabel)}${escapeHtml(item.name)}</strong>
         ${isCustom ? `<span style="display:flex;gap:4px;">
-          <button type="button" class="btn btn-sm pal-edit-btn" style="padding:2px 6px;font-size:10px;" title="Edytuj">✎</button>
-          <button type="button" class="btn btn-sm pal-del-btn" style="padding:2px 6px;font-size:10px;" title="Usuń">✕</button>
+          <button type="button" class="btn btn-sm pal-edit-btn" style="padding:2px 6px;font-size:10px;" title="Edit">✎</button>
+          <button type="button" class="btn btn-sm pal-del-btn" style="padding:2px 6px;font-size:10px;" title="Delete">✕</button>
         </span>` : ""}
       </div>
       <div class="palette-dots">${dots}</div>
@@ -5585,7 +5586,7 @@ function renderMusicRulesUI(s) {
     if (lSel) {
       lSel.innerHTML = lights.map((l, i) =>
         `<option value="${escapeHtml(l.id)}">${i + 1}. ${escapeHtml(l.name)}</option>`
-      ).join("") + `<option value="all">Wszystkie lampy</option>`;
+      ).join("") + `<option value="all">All lights</option>`;
       if (lights.length >= 5) lSel.value = lights[4].id;
     }
     restorePersistedLocalInput("mRuleSource");
@@ -5603,11 +5604,11 @@ function renderMusicRulesUI(s) {
   const rules = s.music_settings?.rules || [];
   const activeSet = new Set(s.music_telemetry?.active_rules || []);
   const pill = document.getElementById("musicRulesCountPill");
-  if (pill) pill.textContent = `${rules.length} ${rules.length === 1 ? "reguła" : "reguł"}`;
+  if (pill) pill.textContent = `${rules.length} ${rules.length === 1 ? "rule" : "rules"}`;
 
   const srcMap = Object.fromEntries(sources);
   const lightMap = Object.fromEntries(lights.map((l, i) => [l.id, `${i + 1}. ${l.name}`]));
-  lightMap["all"] = "Wszystkie lampy";
+  lightMap["all"] = "All lights";
 
   const key = JSON.stringify(rules);
   const box = document.getElementById("musicRulesList");
@@ -5616,7 +5617,7 @@ function renderMusicRulesUI(s) {
     musicRulesBuiltKey = key;
     box.innerHTML = "";
     if (!rules.length) {
-      box.innerHTML = `<div class="music-rule-row"><span style="color:var(--text-muted);font-size:12px;">Brak reguł — lampy grają według choreografii i aktywnej sceny. Dodaj regułę poniżej, np. Bass → Lampa 5 → wybrany kolor.</span></div>`;
+      box.innerHTML = `<div class="music-rule-row"><span style="color:var(--text-muted);font-size:12px;">No custom rules yet — lights follow choreography and the active scene. Add a rule below (e.g. Bass → Light 5 → color).</span></div>`;
     } else {
       for (const r of rules) {
         const col = r.color || [255, 30, 86];
@@ -5626,21 +5627,21 @@ function renderMusicRulesUI(s) {
         row.id = `mrule_row_${r.id}`;
         row.innerHTML = `
           <div class="rule-flow">
-            <span class="rule-live-led" title="Aktywność na żywo"></span>
+            <span class="rule-live-led" title="Live trigger activity"></span>
             <span class="pill cyan">${escapeHtml(srcMap[r.source] || r.source)}</span>
             <span style="color:var(--text-muted);">→</span>
             <strong>${escapeHtml(lightMap[r.light_id] || r.light_id)}</strong>
             <span style="color:var(--text-muted);">→</span>
             <span class="rule-color-dot" style="background:rgb(${rgbStr});box-shadow:0 0 10px rgba(${rgbStr},0.75);"></span>
             <span class="pill magenta">${escapeHtml(r.behavior)}</span>
-            <span class="tel-pill">próg ${Math.round((r.threshold || 0) * 100)}%</span>
+            <span class="tel-pill">thr ${Math.round((r.threshold || 0) * 100)}%</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <label class="switch" title="Włącz / wyłącz regułę">
+            <label class="switch" title="Enable / disable rule">
               <input class="mrule-en" type="checkbox" ${r.enabled ? "checked" : ""}>
               <span class="switch-track"></span>
             </label>
-            <button type="button" class="btn btn-sm mrule-del">Usuń</button>
+            <button type="button" class="btn btn-sm mrule-del">Delete</button>
           </div>
         `;
         row.querySelector(".mrule-en")?.addEventListener("change", (ev) => {
@@ -5690,7 +5691,7 @@ function addPresetBassRule() {
   sendCommand({
     action: "music_rule_save",
     rule: {
-      name: "Bass -> Światło 5",
+      name: "Bass -> Light 5",
       enabled: true,
       source: "bass",
       light_id: target,
@@ -5826,7 +5827,7 @@ function openLampDotPop(lightId) {
   pop.innerHTML = `
     <div class="lamp-dot-pop-head">
       <strong style="font-size:12.5px;color:#fff;">${escapeHtml(name)} <span class="num" style="color:var(--text-muted);font-weight:500;">${pct}%</span></strong>
-      <button type="button" id="dotPopMuteBtn" class="btn btn-sm btn-danger" style="height:24px;padding:0 8px;font-size:10.5px;">Wyłącz z pokazu</button>
+      <button type="button" id="dotPopMuteBtn" class="btn btn-sm btn-danger" style="height:24px;padding:0 8px;font-size:10.5px;">Remove from Show</button>
     </div>
     <div class="lamp-dot-pop-roles">
       ${QUICK_DOT_ROLES.map(([rId, rLbl]) =>
@@ -6302,8 +6303,8 @@ function renderMusicLiveOrbs(s) {
   const allLights = (s.lights && s.lights.length)
     ? s.lights
     : [
-        { id: "monitor_left", name: "Monitor Lewa", enabled: s.left?.enabled, rgb: s.left?.rgb || [0,0,0], brightness: s.left?.brightness || 0 },
-        { id: "monitor_right", name: "Monitor Prawa", enabled: s.right?.enabled, rgb: s.right?.rgb || [0,0,0], brightness: s.right?.brightness || 0 },
+        { id: "monitor_left", name: "Monitor Left", enabled: s.left?.enabled, rgb: s.left?.rgb || [0,0,0], brightness: s.left?.brightness || 0 },
+        { id: "monitor_right", name: "Monitor Right", enabled: s.right?.enabled, rgb: s.right?.rgb || [0,0,0], brightness: s.right?.brightness || 0 },
         ...(s.room_lights || [])
       ];
   const roleLabelMap = Object.fromEntries(QUICK_DOT_ROLES);
@@ -6312,7 +6313,7 @@ function renderMusicLiveOrbs(s) {
   if (key !== musicLiveOrbsKey) {
     box.innerHTML = "";
     if (!activeLights.length) {
-      box.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">Brak aktywnych świateł w pokazie</span>`;
+      box.innerHTML = `<span style="font-size:11px;color:var(--text-muted);">No active lights in show</span>`;
     } else {
       for (const l of activeLights) {
         const safeId = escapeHtml(l.id);
@@ -6401,13 +6402,13 @@ function renderPerLampCalibration(s, lightId) {
   const sid = escapeHtml(lightId);
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <span style="font-size:11.5px;color:var(--text-secondary);">Kalibracja indywidualna (${custom ? "własna" : "globalna"})</span>
+      <span style="font-size:11.5px;color:var(--text-secondary);">Individual Calibration (${custom ? "custom" : "global"})</span>
       <div style="display:flex;gap:8px;align-items:center;">
         <label class="check-pill" style="padding:4px 9px;font-size:11px;">
           <input id="hs_nb_${sid}" type="checkbox" ${lt.hs_no_brightness ? "checked" : ""}>
-          HS bez jasności (LSC)
+          HS without brightness (LSC)
         </label>
-        <button id="cal_rst_${sid}" type="button" class="btn btn-sm">Reset globalny</button>
+        <button id="cal_rst_${sid}" type="button" class="btn btn-sm">Reset Global</button>
       </div>
     </div>
     <div class="grid-3">
@@ -6453,7 +6454,7 @@ function renderV32Extensions(s) {
   const profBadge = document.getElementById("activeProfileBadge");
   if (profBadge) {
     if (s.active_app_profile) {
-      profBadge.textContent = `Profil: ${s.active_app_profile}`;
+      profBadge.textContent = `Profile: ${s.active_app_profile}`;
       profBadge.classList.remove("hidden");
     } else {
       profBadge.classList.add("hidden");
@@ -6462,7 +6463,7 @@ function renderV32Extensions(s) {
   const sunBadge = document.getElementById("sunElevBadge");
   if (sunBadge) {
     if (typeof s.sun_elevation === "number") {
-      sunBadge.textContent = `Słońce: ${s.sun_elevation.toFixed(1)}°`;
+      sunBadge.textContent = `Sun: ${s.sun_elevation.toFixed(1)}°`;
       sunBadge.classList.remove("hidden");
     } else {
       sunBadge.classList.add("hidden");
@@ -6475,7 +6476,7 @@ function renderV32Extensions(s) {
     if (ovIds.length) {
       const names = ovIds.map(id => (s.lights || []).find(l => l.id === id)?.name || id);
       document.getElementById("overrideBannerText").textContent =
-        `Sterowanie ręczne aktywne na: ${names.join(", ")}`;
+        `Manual override active on: ${names.join(", ")}`;
     }
   }
 
@@ -6569,11 +6570,11 @@ function renderPomodoro(p) {
   const clock = document.getElementById("pomoClockTxt");
   if (clock) clock.textContent = `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
   const badge = document.getElementById("pomoPhaseBadge");
-  const map = { idle: ["Gotowy", "pill"], work: ["Praca", "pill cyan"], break: ["Przerwa", "pill ok"] };
+  const map = { idle: ["Ready", "pill"], work: ["Focus", "pill cyan"], break: ["Break", "pill ok"] };
   const [txt, cls] = map[p.phase] || [p.phase, "pill"];
   if (badge) { badge.textContent = p.running ? `${txt} · ON` : txt; badge.className = cls; }
   const cyc = document.getElementById("pomoCyclesPill");
-  if (cyc) cyc.textContent = `Cykle: ${p.completed_cycles || 0}`;
+  if (cyc) cyc.textContent = `Cycles: ${p.completed_cycles || 0}`;
 }
 
 function pomoCmd(cmd) {
@@ -6588,7 +6589,7 @@ function populateAlertTargets(lights) {
   const key = lights.map(l => l.id).join("|");
   if (key === alertTargetBuiltKey) return;
   const cur = sel.value;
-  sel.innerHTML = `<option value="">Wszystkie aktywne lampy</option>` + lights.map(
+  sel.innerHTML = `<option value="">All active lights</option>` + lights.map(
     l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`
   ).join("");
   sel.value = cur;
@@ -6638,7 +6639,7 @@ function renderAppRules(s) {
   if (!box) return;
   box.innerHTML = "";
   if (!rules.length) {
-    box.innerHTML = `<div class="rule-card"><span style="color:var(--text-muted);">Brak zdefiniowanych reguł aplikacji.</span></div>`;
+    box.innerHTML = `<div class="rule-card"><span style="color:var(--text-muted);">No app rules defined yet.</span></div>`;
     return;
   }
   rules.forEach((r, idx) => {
@@ -6648,12 +6649,12 @@ function renderAppRules(s) {
     card.innerHTML = `
       <div>
         <strong style="font-size:13px;">${escapeHtml(r.name)}</strong>
-        <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(appsTxt || "brak dopasowań")}</div>
+        <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(appsTxt || "no matchers")}</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="pill cyan">${escapeHtml(r.mode || "—")}</span>
         ${r.preset ? `<span class="pill magenta">${escapeHtml(r.preset)}</span>` : ""}
-        <button id="delRule_${idx}" type="button" class="btn btn-sm">Usuń</button>
+        <button id="delRule_${idx}" type="button" class="btn btn-sm">Delete</button>
       </div>
     `;
     box.appendChild(card);
@@ -6665,7 +6666,7 @@ function renderAppRules(s) {
 async function fetchRunningApps() {
   const box = document.getElementById("runningAppsChips");
   if (!box) return;
-  box.textContent = "Pobieranie listy otwartych aplikacji macOS...";
+  box.textContent = "Fetching open macOS apps...";
   try {
     const resp = await fetch("/api/apps");
     const data = await resp.json();
@@ -6687,7 +6688,7 @@ async function fetchRunningApps() {
       box.appendChild(chip);
     }
   } catch {
-    box.textContent = "Nie udało się pobrać listy aplikacji.";
+    box.textContent = "Failed to load running apps list.";
   }
 }
 
@@ -6709,7 +6710,7 @@ function addAppRule() {
   document.getElementById("ruleApps").value = "";
 }
 
-/* --- MAPA POKOJU 2.5D (SVG) + EDYTOR STREF 16:9 (CANVAS) --- */
+/* --- 2.5D ROOM MAP (SVG) + 16:9 ZONE EDITOR (CANVAS) --- */
 function svgEl(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -6766,7 +6767,7 @@ function renderRoomMap() {
     const vCircle = svgEl("circle", { cx: vw.x_cm, cy: vw.y_cm, r: 10, fill: "rgba(203,60,255,0.22)", stroke: "#cb3cff", "stroke-width": 1.6, style: unlocked ? "cursor:grab;" : "" });
     if (unlocked) vCircle.addEventListener("pointerdown", (ev) => startRoomDrag(ev, "viewer", null));
     svg.appendChild(vCircle);
-    svg.appendChild(svgEl("text", { x: vw.x_cm, y: vw.y_cm + 20, fill: "#aeb9e1", "font-size": 9, "text-anchor": "middle", textContent: "Widz" }));
+    svg.appendChild(svgEl("text", { x: vw.x_cm, y: vw.y_cm + 20, fill: "#aeb9e1", "font-size": 9, "text-anchor": "middle", textContent: "Viewer" }));
   }
 
   // Light halos & draggable nodes
@@ -6886,25 +6887,25 @@ function renderRoomInspector() {
   if (!lt) return;
   const z = lt.zone || [0, 0, 1, 1];
   const stBadge = document.getElementById("zoneEditorStatus");
-  if (stBadge) stBadge.textContent = `${lt.name} · ${lt.spatial_auto ? "Auto 2.5D" : "Własna strefa"}`;
+  if (stBadge) stBadge.textContent = `${lt.name} · ${lt.spatial_auto ? "Auto 2.5D" : "Custom Zone"}`;
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
       <strong>${escapeHtml(lt.name)}</strong>
       <span class="pill cyan">${escapeHtml(lt.role_label)}</span>
     </div>
-    <div style="font-size:11.5px;color:var(--text-muted);" class="num">Pozycja: X ${lt.x_cm} cm · Y ${lt.y_cm} cm · Z ${Math.round(lt.height_z * 100)}%</div>
-    <div style="font-size:11.5px;color:var(--text-muted);" class="num">Strefa: [${z.map(v => Number(v).toFixed(2)).join(", ")}]</div>
+    <div style="font-size:11.5px;color:var(--text-muted);" class="num">Position: X ${lt.x_cm} cm · Y ${lt.y_cm} cm · Z ${Math.round(lt.height_z * 100)}%</div>
+    <div style="font-size:11.5px;color:var(--text-muted);" class="num">Zone: [${z.map(v => Number(v).toFixed(2)).join(", ")}]</div>
     <div class="field">
-      <div class="field-head"><span>Wysokość montażu (Z)</span><span id="v_insp_z" class="field-val">${Math.round(lt.height_z * 100)}%</span></div>
+      <div class="field-head"><span>Mounting Height (Z)</span><span id="v_insp_z" class="field-val">${Math.round(lt.height_z * 100)}%</span></div>
       <input id="insp_z" type="range" min="0" max="100" step="2" value="${Math.round(lt.height_z * 100)}">
     </div>
     <label class="check-pill">
       <input id="insp_auto" type="checkbox" ${lt.spatial_auto ? "checked" : ""}>
-      Auto-projekcja strefy z mapy pokoju
+      Auto-project zone from room floor plan
     </label>
     <div class="btn-cluster">
-      <button id="inspIdentify" type="button" class="btn btn-sm btn-cta">Mignij (Identify)</button>
-      ${lt.overridden ? `<button id="inspClearOv" type="button" class="btn btn-sm">Zdejmij Override</button>` : ""}
+      <button id="inspIdentify" type="button" class="btn btn-sm btn-cta">Identify Light</button>
+      ${lt.overridden ? `<button id="inspClearOv" type="button" class="btn btn-sm">Clear Override</button>` : ""}
     </div>
   `;
   const zEl = document.getElementById("insp_z");

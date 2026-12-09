@@ -82,7 +82,7 @@ TEST_PATTERNS: dict[str, tuple[tuple[int, int, int], int]] = {
 
 
 def load_ha_token(env_path: Path = ENV_PATH) -> str:
-    """Wczytuje HA_TOKEN z pliku .env lub zmiennych środowiskowych."""
+    """Loads HA_TOKEN from the .env file or environment variables."""
     if env_path.exists():
         values = dotenv_values(env_path)
         for key, val in values.items():
@@ -100,7 +100,7 @@ def build_dual_dot_nsimage(
     left_active: bool,
     right_active: bool,
 ) -> AppKit.NSImage:
-    """Generuje ostrą ikonę Retina 2x z dwoma punktami dla lamp przy monitorze."""
+    """Generates a crisp 2x Retina menu bar icon with dual dots for monitor lights."""
     pt_w, pt_h = 34.0, 18.0
     scale = 2
     px_w, px_h = int(pt_w * scale), int(pt_h * scale)
@@ -2079,23 +2079,23 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
         if self.ctrl.app_cfg.hotkeys.enabled:
             self.hotkey_monitor.start()
 
-        self.toggle_item = rumps.MenuItem("Aktywny", callback=self.on_toggle)
-        self.status_item = rumps.MenuItem("HA: łączenie...", callback=None)
+        self.toggle_item = rumps.MenuItem("Active", callback=self.on_toggle)
+        self.status_item = rumps.MenuItem("HA: connecting...", callback=None)
 
         self.mode_ambient = rumps.MenuItem(
-            "Tryb: Ambient (Ekran)", callback=lambda _: self.ctrl.request_mode("ambient")
+            "Mode: Ambient (Screen)", callback=lambda _: self.ctrl.request_mode("ambient")
         )
         self.mode_bias = rumps.MenuItem(
-            "Tryb: Bias Lighting (Praca)", callback=lambda _: self.ctrl.request_mode("bias")
+            "Mode: Bias Lighting (Work)", callback=lambda _: self.ctrl.request_mode("bias")
         )
         self.mode_music = rumps.MenuItem(
-            "Tryb: Music Sync (Audio)", callback=lambda _: self.ctrl.request_mode("music")
+            "Mode: Music Sync (Audio)", callback=lambda _: self.ctrl.request_mode("music")
         )
         self.mode_accent = rumps.MenuItem(
-            "Tryb: Motyw Wiodący (OKLCH)", callback=lambda _: self.ctrl.request_mode("accent")
+            "Mode: Dominant Accent (OKLCH)", callback=lambda _: self.ctrl.request_mode("accent")
         )
         self.mode_scenes = rumps.MenuItem(
-            "Tryb: Sceny (OKLCH)", callback=lambda _: self.ctrl.request_mode("scenes")
+            "Mode: Scenes (OKLCH)", callback=lambda _: self.ctrl.request_mode("scenes")
         )
 
         self.light_items: dict[str, rumps.MenuItem] = {}
@@ -2110,11 +2110,11 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
             light_menu_list.append(item)
 
         preset_labels = {
-            "natural": "Preset: Wierny",
+            "natural": "Preset: Natural",
             "film": "Preset: Film",
-            "cinema_accent": "Preset: Kino Akcent",
-            "game": "Preset: Gra",
-            "relax": "Preset: Relaks",
+            "cinema_accent": "Preset: Cinema Accent",
+            "game": "Preset: Game",
+            "relax": "Preset: Relax",
         }
         self.preset_items: dict[str, rumps.MenuItem] = {}
         for p_key in self.ctrl.app_cfg.presets:
@@ -2138,10 +2138,10 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
             None,
             *self.preset_items.values(),
             None,
-            rumps.MenuItem("Otwórz panel sterowania (WebUI)", callback=self.open_webui),
-            rumps.MenuItem("Otwórz Mini-Controller (/mini)", callback=self.open_mini),
+            rumps.MenuItem("Open Control Panel (WebUI)", callback=self.open_webui),
+            rumps.MenuItem("Open Mini Controller (/mini)", callback=self.open_mini),
             None,
-            rumps.MenuItem("Zakończ", callback=self.on_quit),
+            rumps.MenuItem("Quit", callback=self.on_quit),
         ]
 
         self._timer = rumps.Timer(self.sync_ui, 0.25)
@@ -2192,9 +2192,9 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
         self._update_dynamic_icon()
 
         self.toggle_item.state = 1 if self.ctrl.enabled else 0
-        ha_txt = "połączono" if self.ctrl.ha.connected else "rozłączono"
+        ha_txt = "connected" if self.ctrl.ha.connected else "disconnected"
         if self.ctrl.system_sleeping:
-            self.status_item.title = f"HA: {ha_txt} (Uśpiony)"
+            self.status_item.title = f"HA: {ha_txt} (Sleeping)"
         elif self.ctrl.test_mode:
             self.status_item.title = f"HA: {ha_txt} (Test: {self.ctrl.test_mode})"
         elif self.ctrl.mode == "music":
@@ -2205,10 +2205,10 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
         elif self.ctrl.mode == "bias":
             self.status_item.title = f"HA: {ha_txt} (Bias {self.ctrl.bias_active_kelvin}K)"
         elif self.ctrl.mode == "accent":
-            self.status_item.title = f"HA: {ha_txt} (Motyw {self.ctrl.actual_fps:.1f} FPS)"
+            self.status_item.title = f"HA: {ha_txt} (Accent {self.ctrl.actual_fps:.1f} FPS)"
         elif self.ctrl.mode == "scenes":
             self.status_item.title = (
-                f"HA: {ha_txt} (Scena: {self.ctrl.app_cfg.scenes.active_scene})"
+                f"HA: {ha_txt} (Scene: {self.ctrl.app_cfg.scenes.active_scene})"
             )
         else:
             self.status_item.title = f"HA: {ha_txt} ({self.ctrl.actual_fps:.1f} FPS)"

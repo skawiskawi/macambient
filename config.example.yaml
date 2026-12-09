@@ -39,7 +39,7 @@ lights:
     entity_id: light.desk_left
     transport: ha
     role: monitor
-    role_label: Ekran L
+    role_label: Screen L
     enabled: true
     x_cm: 70.0
     y_cm: 48.0
@@ -56,7 +56,7 @@ lights:
     entity_id: light.desk_right
     transport: ha
     role: monitor
-    role_label: Ekran P
+    role_label: Screen R
     enabled: true
     x_cm: 150.0
     y_cm: 48.0
@@ -73,7 +73,7 @@ lights:
     entity_id: light.room_side
     transport: ha
     role: ambient
-    role_label: Bok P
+    role_label: Side R
     enabled: true
     x_cm: 310.0
     y_cm: 70.0
@@ -91,7 +91,7 @@ lights:
     entity_id: light.room_back
     transport: ha
     role: ambient
-    role_label: Tył / Góra
+    role_label: Back / Top
     enabled: true
     x_cm: 140.0
     y_cm: 205.0
