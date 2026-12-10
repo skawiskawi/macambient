@@ -54,9 +54,28 @@
     --border-accent: rgba(var(--accent-rgb), 0.52);
 
     --text: #FFFFFF;
-    --text-soft: #E3EBFF;
-    --text-secondary: #B8C4E6;
-    --text-muted: #8492BA;
+    --text-soft: #ECF1FF;
+    --text-secondary: #C6D0EA;
+    --text-muted: #93A2C6;
+
+    /* Type, Spacing & Container Design System Tokens */
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-md: 16px;
+    --text-lg: 22px;
+    --text-xl: 24px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 28px;
+
+    --container-max: 1400px;
+    --sidebar-width: 252px;
 
     --magenta: var(--accent);
     --magenta-soft: var(--accent-soft);
@@ -155,10 +174,10 @@
     position: relative;
     z-index: 1;
     width: 100%;
-    max-width: 1400px;
+    max-width: var(--container-max);
     min-height: calc(100vh - 48px);
     display: grid;
-    grid-template-columns: 252px minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     background: var(--shell-bg);
     border: 1px solid rgba(255, 255, 255, 0.20);
     border-radius: var(--radius-shell);
@@ -216,16 +235,20 @@
   .settings-text-input {
     width: 100%;
     height: 36px;
-    padding: 0 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
     background: var(--input-bg);
     color: var(--text);
-    font-size: 13px;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
     outline: none;
-    transition: border-color var(--transition);
+    transition: border-color var(--transition), box-shadow var(--transition);
   }
-  .settings-text-input:focus { border-color: var(--cyan); }
+  .settings-text-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16);
+  }
   .token-input-wrap {
     display: flex;
     align-items: center;
@@ -516,10 +539,10 @@
 
   /* WORKSPACE + PODSTRONY SPA */
   .workspace {
-    padding: 26px 28px 28px;
+    padding: var(--space-6) var(--space-7) var(--space-7);
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: var(--space-5);
     min-width: 0;
   }
 
@@ -528,14 +551,14 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 16px;
-    padding-bottom: 14px;
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
     border-bottom: 1px solid var(--border);
   }
 
-  .page-title h1 { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; }
-  .page-title p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-secondary); }
-  .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .page-title h1 { margin: 0; font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.18; color: var(--text); }
+  .page-title p { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--text-secondary); }
+  .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 
   .page-view {
     display: none;
@@ -584,8 +607,10 @@
 
   .btn-cta {
     background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.94) 0%, color-mix(in srgb, var(--accent) 55%, #18B4FF) 100%);
-    border-color: rgba(255, 255, 255, 0.30);
+    border-color: rgba(255, 255, 255, 0.32);
     color: var(--accent-fg);
+    font-weight: 700;
+    letter-spacing: -0.01em;
     box-shadow: 0 10px 26px -6px rgba(var(--accent-rgb), 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.38);
   }
 
@@ -601,11 +626,14 @@
     box-shadow: none;
   }
 
-  .btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: 8px; }
-  .btn-active { background: var(--magenta-soft); border-color: var(--border-accent); color: #F4C8FF; }
+  .btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: var(--radius-sm); }
+  .btn-preset { background: transparent; border-color: var(--border); color: var(--text-secondary); box-shadow: none; }
+  .btn-preset:hover { background: var(--card-hover); border-color: var(--border-strong); color: var(--text); }
+  .btn-active { background: var(--magenta-soft); border-color: var(--border-accent); color: var(--text); }
   .btn-danger { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
 
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   .error-banner {
     padding: 12px 16px;
@@ -802,10 +830,10 @@
   .quick-lamp-info span { font-size: 10.5px; color: var(--text-muted); }
 
   /* PODSTRONY: DECKS & GRIDS */
-  .deck-card { padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-  .deck-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
-  .deck-title { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -0.015em; }
-  .deck-sub { font-size: 12px; color: var(--text-muted); }
+  .deck-card { padding: var(--space-5) var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .deck-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+  .deck-title { margin: 0; font-size: var(--text-md); font-weight: 700; letter-spacing: -0.015em; color: var(--text); }
+  .deck-sub { font-size: var(--text-xs); color: var(--text-muted); }
 
   .zones-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
   .lamp-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -2929,6 +2957,16 @@
     border-color: var(--accent);
     color: var(--text);
   }
+  :root[data-theme="minimalist"] .btn-preset {
+    background: transparent;
+    border-color: #262626;
+    color: #a3a3a3;
+  }
+  :root[data-theme="minimalist"] .btn-preset:hover {
+    background: #141414;
+    border-color: #404040;
+    color: #ffffff;
+  }
   :root[data-theme="minimalist"] .nav-item:hover {
     background: #141414;
   }
@@ -3159,10 +3197,10 @@
           </div>
         </div>
         <div class="btn-cluster">
-          <button class="btn btn-sm" onclick="applyManualMood('warm_relax')">Warm · 2700K</button>
-          <button class="btn btn-sm" onclick="applyManualMood('work_neutral')">Work · 4200K</button>
-          <button class="btn btn-sm" onclick="applyManualMood('studio_d65')">Daylight · 6500K</button>
-          <button class="btn btn-sm" onclick="applyManualMood('neon_chill')">Neon</button>
+          <button class="btn btn-sm btn-preset" onclick="applyManualMood('warm_relax')">Warm · 2700K</button>
+          <button class="btn btn-sm btn-preset" onclick="applyManualMood('work_neutral')">Work · 4200K</button>
+          <button class="btn btn-sm btn-preset" onclick="applyManualMood('studio_d65')">Daylight · 6500K</button>
+          <button class="btn btn-sm btn-preset" onclick="applyManualMood('neon_chill')">Neon</button>
         </div>
       </div>
 
