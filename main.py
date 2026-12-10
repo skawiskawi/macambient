@@ -1497,6 +1497,20 @@ class AmbientController:
         return True
 
     async def manual_all_lights_power(self, on: bool) -> None:
+        if not on:
+            was_enabled = self.enabled
+            if self.enabled:
+                self.enabled = False
+                self.app_cfg.autostart = False
+                self.test_mode = None
+                self._last_test_sig = None
+                self._has_snapshot = False
+                if self.audio_capture.running:
+                    await self.audio_capture.stop()
+                self._schedule_autosave(0.2)
+            self.clear_manual_override()
+            if was_enabled:
+                await self.ha.set_sync_switch(False)
         tasks = [self.manual_control_light(lt.id, on=bool(on)) for lt in self.app_cfg.lights]
         if tasks:
             await asyncio.gather(*tasks)

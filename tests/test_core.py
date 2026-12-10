@@ -968,9 +968,12 @@ async def test_manual_lights_hub_controls_and_moods(tmp_path: Path) -> None:
     await ctrl.manual_apply_mood("warm_relax")
     assert all(ctrl.light_states[lt.id].brightness == 145 for lt in ctrl.app_cfg.lights)
 
+    ctrl.enabled = True
     await ctrl.manual_all_lights_power(False)
     assert all(ctrl.light_states[lt.id].brightness == 0 for lt in ctrl.app_cfg.lights)
     assert sent[-1][0] == "light.turn_off"
+    assert ctrl._manual_overrides == {}
+    assert ctrl.enabled is False
 
 
 @pytest.mark.asyncio
