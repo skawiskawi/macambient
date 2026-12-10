@@ -4001,6 +4001,7 @@ let haImportOpen = false;
 let pendingDeleteTimers = {};
 let currentPage = "lights";
 let lastState = null;
+let initialAppVersion = null;
 
 /* =========================================================
    60 FPS CHART ENGINE (requestAnimationFrame + interpolation)
@@ -5250,6 +5251,14 @@ function renderMusicState(s) {
 }
 
 function renderState(s) {
+  if (s && s.app_version) {
+    if (initialAppVersion === null) {
+      initialAppVersion = s.app_version;
+    } else if (s.app_version !== initialAppVersion) {
+      location.reload();
+      return;
+    }
+  }
   lastState = s;
 
   const haPill = document.getElementById("haStatus");

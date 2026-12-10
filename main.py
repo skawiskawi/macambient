@@ -6,6 +6,8 @@ import copy
 import logging
 import os
 import secrets
+import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -252,6 +254,8 @@ class AmbientController:
         self.bias_active_kelvin: int = int(self.app_cfg.bias.kelvin)
         self.sun_elevation: float | None = None
         self.last_error: str | None = None
+        self.app_build_id: str = self._read_git_head_short()
+        self._git_update_lock = asyncio.Lock()
 
         self._has_snapshot: bool = False
         self._last_bias_sent: dict[str, tuple[Any, ...]] = {}
@@ -316,6 +320,107 @@ class AmbientController:
         self._active_song_profile_key: str | None = None
         self._music_baseline: dict[str, Any] | None = None
         self._music_settings_rev: int = 1
+
+    def _read_git_head_short(self) -> str:
+        repo_dir = Path(__file__).resolve().parent
+        try:
+            res = subprocess.run(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=repo_dir,
+                capture_output=True,
+                text=True,
+                timeout=3,
+                check=False,
+            )
+            sha = res.stdout.strip()
+            if res.returncode == 0 and sha:
+                return sha
+        except Exception:
+            pass
+        return "dev"
+
+    def _pull_git_main_sync(self) -> dict[str, Any]:
+        repo_dir = Path(__file__).resolve().parent
+        old_head = self._read_git_head_short()
+        fetch = subprocess.run(
+            ["git", "fetch", "origin", "main"],
+            cwd=repo_dir,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if fetch.returncode != 0:
+            return {"ok": False, "updated": False, "error": fetch.stderr.strip() or "fetch failed"}
+
+        pull = subprocess.run(
+            ["git", "pull", "--ff-only", "origin", "main"],
+            cwd=repo_dir,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if pull.returncode != 0:
+            return {"ok": False, "updated": False, "error": pull.stderr.strip() or "pull failed"}
+
+        new_head = self._read_git_head_short()
+        changed = new_head != old_head
+        if changed:
+            diff_res = subprocess.run(
+                ["git", "diff", "--name-only", f"{old_head}..{new_head}"],
+                cwd=repo_dir,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            if "requirements.txt" in diff_res.stdout.splitlines():
+                subprocess.run(
+                    [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"],
+                    cwd=repo_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                    check=False,
+                )
+        return {"ok": True, "updated": changed, "old_head": old_head, "new_head": new_head}
+
+    async def trigger_git_update(self) -> dict[str, Any]:
+        async with self._git_update_lock:
+            res = await asyncio.to_thread(self._pull_git_main_sync)
+            if not res.get("ok"):
+                logger.warning("GitHub auto-update failed: %s", res.get("error"))
+                return res
+            if not res.get("updated"):
+                logger.info("GitHub webhook: already up to date (%s).", res.get("new_head"))
+                return res
+
+            logger.info(
+                "GitHub auto-update pulled %s -> %s; restarting process...",
+                res.get("old_head"),
+                res.get("new_head"),
+            )
+            self._schedule_coro(self._restart_after_update())
+            return res
+
+    async def _restart_after_update(self) -> None:
+        await asyncio.sleep(0.5)
+        self._flush_autosave()
+        self._stop_event.set()
+        with contextlib.suppress(Exception):
+            if self.audio_capture.running:
+                await self.audio_capture.stop()
+        with contextlib.suppress(Exception):
+            await self.capture.close()
+        with contextlib.suppress(Exception):
+            await self.udp.stop()
+        with contextlib.suppress(Exception):
+            await self.ha.stop()
+        if self._uvicorn_server:
+            self._uvicorn_server.should_exit = True
+        await asyncio.sleep(0.35)
+        os.execv(sys.executable, [sys.executable, *sys.argv])
 
     def _schedule_autosave(self, delay_sec: float = 0.5) -> None:
         if self._autosave_handle is not None:
@@ -2051,6 +2156,7 @@ class AmbientController:
         )
 
         return {
+            "app_version": self.app_build_id,
             "enabled": self.enabled,
             "sleeping": self.system_sleeping,
             "mode": self.mode,

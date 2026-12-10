@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
+import hmac
 import ipaddress
 import json
 import time
@@ -38,6 +40,7 @@ class ModeRequest(BaseModel):
 class ControllerProtocol(Protocol):
     enabled: bool
     app_cfg: AppConfig
+    env_path: Path
 
     def get_snapshot(self) -> dict[str, Any]: ...
     async def set_enabled(self, state: bool, sync_ha: bool = True) -> None: ...
@@ -118,6 +121,7 @@ class ControllerProtocol(Protocol):
     def apply_preset(self, name: str) -> None: ...
     def clear_manual_override(self, light_id: str | None = None) -> None: ...
     def save_config(self) -> None: ...
+    async def trigger_git_update(self) -> dict[str, Any]: ...
 
 
 def is_allowed_ws_origin(
@@ -138,10 +142,10 @@ def is_allowed_ws_origin(
     host = (parsed.hostname or "").lower()
     if host in allowed_hosts:
         return True
+    if request_host:
+        req_hostname = (urlparse(f"http://{request_host}").hostname or "").lower()
+        return bool(req_hostname) and host == req_hostname
     if cfg in ("0.0.0.0", "::"):
-        if request_host:
-            req_hostname = (urlparse(f"http://{request_host}").hostname or "").lower()
-            return bool(req_hostname) and host == req_hostname
         if host.endswith(".local"):
             return True
         try:
@@ -236,7 +240,9 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     @app.post("/api/mode")
     async def api_mode(req: ModeRequest, request: Request) -> JSONResponse:
         origin = request.headers.get("origin")
-        if not is_allowed_ws_origin(origin, controller.app_cfg.webui.host):
+        if not is_allowed_ws_origin(
+            origin, controller.app_cfg.webui.host, request.headers.get("host")
+        ):
             raise HTTPException(status_code=403, detail="Origin not allowed")
         await controller.set_mode(req.mode)
         return JSONResponse({"ok": True, "mode": req.mode})
@@ -244,7 +250,9 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     @app.post("/api/flash")
     async def api_flash(req: FlashRequest, request: Request) -> JSONResponse:
         origin = request.headers.get("origin")
-        if not is_allowed_ws_origin(origin, controller.app_cfg.webui.host):
+        if not is_allowed_ws_origin(
+            origin, controller.app_cfg.webui.host, request.headers.get("host")
+        ):
             raise HTTPException(status_code=403, detail="Origin not allowed")
         try:
             res = controller.trigger_flash(
@@ -257,6 +265,44 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
             return JSONResponse(res)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/github/webhook")
+    async def api_github_webhook(request: Request) -> JSONResponse:
+        import os
+
+        from dotenv import dotenv_values
+
+        secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "").strip()
+        if not secret and controller.env_path.exists():
+            raw_val = dotenv_values(controller.env_path).get("GITHUB_WEBHOOK_SECRET")
+            secret = str(raw_val or "").strip()
+        if not secret:
+            raise HTTPException(status_code=503, detail="Webhook secret not configured")
+        sig_header = (request.headers.get("x-hub-signature-256") or "").strip()
+        raw_body = await request.body()
+        expected = "sha256=" + hmac.new(
+            secret.encode("utf-8"), raw_body, hashlib.sha256
+        ).hexdigest()
+        if not sig_header or not hmac.compare_digest(sig_header, expected):
+            raise HTTPException(status_code=403, detail="Invalid webhook signature")
+
+        event_type = (request.headers.get("x-github-event") or "").strip().lower()
+        if event_type == "ping":
+            return JSONResponse({"ok": True, "pong": True})
+        if event_type != "push":
+            return JSONResponse({"ok": True, "ignored": event_type})
+
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+
+        ref = str(payload.get("ref") or "")
+        if ref != "refs/heads/main":
+            return JSONResponse({"ok": True, "ignored_ref": ref})
+
+        asyncio.create_task(controller.trigger_git_update(), name="github_auto_update")
+        return JSONResponse({"ok": True, "updating": True, "ref": ref})
 
     @app.websocket("/ws")
     async def ws_endpoint(websocket: WebSocket) -> None:

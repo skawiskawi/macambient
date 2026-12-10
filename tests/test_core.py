@@ -1799,7 +1799,7 @@ async def test_webui_language_setting_and_i18n_script(tmp_path: Path) -> None:
     assert ctrl.get_snapshot()["app_settings"]["webui_language"] == "en"
 
     await ctrl.update_app_settings({"webui_language": "pl"})
-    assert ctrl.app_cfg.webui.language == "pl"
+    assert str(ctrl.app_cfg.webui.language) == "pl"
     assert ctrl.get_snapshot()["app_settings"]["webui_language"] == "pl"
     ctrl.save_config()
     assert load_config(cfg_path).webui.language == "pl"
@@ -1883,6 +1883,87 @@ async def test_spotify_api_hybrid_fallback_and_oauth(tmp_path: Path) -> None:
     await svc.poll_if_due(force=True)
     assert svc.telemetry["source"] == "spotify"
     assert svc.telemetry["track"] == "Local Track"
+
+
+@pytest.mark.asyncio
+async def test_tunnel_same_origin_and_github_webhook(tmp_path: Path) -> None:
+    import hashlib
+    import hmac
+    import json
+
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from main import save_env_var
+    from webui import create_webui_app, is_allowed_ws_origin
+
+    # 1) Same-origin behind Cloudflare Tunnel passes even when webui.host is 127.0.0.1
+    assert is_allowed_ws_origin("https://mac.skawiskawi.pl", "127.0.0.1", "mac.skawiskawi.pl")
+    assert not is_allowed_ws_origin("https://evil.example", "127.0.0.1", "mac.skawiskawi.pl")
+
+    # 2) GitHub Webhook HMAC signature verification & main branch push trigger
+    cfg_path = tmp_path / "config.yaml"
+    env_path = tmp_path / ".env"
+    atomic_save_config(cfg_path, AppConfig())
+    webhook_secret = "whsec_" + secrets.token_hex(16)
+    save_env_var("GITHUB_WEBHOOK_SECRET", webhook_secret, env_path)
+
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    update_calls = 0
+
+    async def fake_update() -> dict[str, Any]:
+        nonlocal update_calls
+        update_calls += 1
+        return {"ok": True, "updated": False}
+
+    ctrl.trigger_git_update = fake_update  # type: ignore[method-assign]
+    app = create_webui_app(ctrl)
+    route = next(r for r in app.routes if getattr(r, "path", None) == "/api/github/webhook")
+    endpoint = route.endpoint  # type: ignore[attr-defined]
+
+    def make_req(body_bytes: bytes, headers: dict[str, str]) -> Request:
+        raw_headers = [
+            (k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in headers.items()
+        ]
+        scope = {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/github/webhook",
+            "headers": raw_headers,
+        }
+        sent = False
+
+        async def receive() -> dict[str, Any]:
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body_bytes, "more_body": False}
+            return {"type": "http.disconnect"}
+
+        return Request(scope, receive)
+
+    body = json.dumps({"ref": "refs/heads/main"}).encode("utf-8")
+    with pytest.raises(HTTPException) as exc_info:
+        await endpoint(
+            make_req(body, {"X-GitHub-Event": "push", "X-Hub-Signature-256": "sha256=deadbeef"})
+        )
+    assert exc_info.value.status_code == 403
+
+    sig = "sha256=" + hmac.new(
+        webhook_secret.encode("utf-8"), body, hashlib.sha256
+    ).hexdigest()
+    ping_res = await endpoint(
+        make_req(body, {"X-GitHub-Event": "ping", "X-Hub-Signature-256": sig})
+    )
+    assert ping_res.status_code == 200 and json.loads(ping_res.body)["pong"] is True
+
+    push_res = await endpoint(
+        make_req(body, {"X-GitHub-Event": "push", "X-Hub-Signature-256": sig})
+    )
+    assert push_res.status_code == 200 and json.loads(push_res.body)["updating"] is True
+    await asyncio.sleep(0.05)
+    assert update_calls == 1
+
 
 
 
