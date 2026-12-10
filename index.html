@@ -3143,7 +3143,7 @@
           </div>
           <div class="btn-cluster">
             <span id="biasActiveK" class="pill cyan num">6500K</span>
-            <button id="activateBiasBtn" class="btn btn-sm btn-cta" onclick="activateMode('bias')">Activate Bias Mode</button>
+            <button id="activateBiasBtn" class="btn btn-sm btn-cta" onclick="toggleAmbientSubMode('bias')">Activate Bias Mode</button>
           </div>
         </div>
 
@@ -3546,7 +3546,7 @@
             <button id="unfreezeAccentBtn" class="btn btn-sm hidden"
               onclick="freezeAccent(null)">Unfreeze ✕</button>
             <button id="activateAccentBtn" class="btn btn-sm btn-cta"
-              onclick="activateMode('accent')">Activate Accent Mode</button>
+              onclick="toggleAmbientSubMode('accent')">Activate Accent Mode</button>
           </div>
         </div>
         <div id="accentRadarGrid" class="radar-grid"></div>
@@ -3681,7 +3681,7 @@
           <div>
             <h3 class="deck-title">Lighting Scenes</h3>
           </div>
-          <button id="activateScenesBtn" class="btn btn-sm btn-cta" onclick="activateMode('scenes')">Activate Scenes Mode</button>
+          <button id="activateScenesBtn" class="btn btn-sm btn-cta" onclick="toggleAmbientSubMode('scenes')">Activate Scenes Mode</button>
         </div>
         <div id="sceneCardsGrid" class="scene-grid"></div>
         <div class="grid-3">
@@ -5737,6 +5737,7 @@ function renderState(s) {
   hp.className = "pill " + (s.enabled ? "ok" : "warn");
 
   /* Active mode green dot in sidebar + activate buttons on subpages */
+  const ambientSubModes = new Set(["bias", "accent", "scenes"]);
   for (const [m, pillId, navId, actId, label] of [
     ["ambient", "modeAmbient", "nav-ambient", "activateAmbientBtn", "Ambient"],
     ["bias", "modeBias", "nav-bias", "activateBiasBtn", "Bias"],
@@ -5745,14 +5746,21 @@ function renderState(s) {
     ["scenes", "modeScenes", "nav-scenes", "activateScenesBtn", "Scenes"]
   ]) {
     const active = s.mode === m;
+    const running = active && Boolean(s.enabled);
     const pEl = document.getElementById(pillId);
     if (pEl) pEl.className = "mode-pill " + (active ? "active" : "");
     const nEl = document.getElementById(navId);
-    if (nEl) nEl.classList.toggle("is-running", active && s.enabled);
+    if (nEl) nEl.classList.toggle("is-running", running);
     const aEl = document.getElementById(actId);
     if (aEl) {
-      aEl.textContent = active ? `${label} Mode Active ✓` : `Activate ${label} Mode`;
-      aEl.className = "btn btn-sm " + (active ? "btn-active" : "btn-cta");
+      if (ambientSubModes.has(m)) {
+        aEl.textContent = running ? "Deactivate" : `Activate ${label} Mode`;
+        aEl.className = "btn btn-sm " + (running ? "btn-active" : "btn-cta");
+        aEl.title = running ? "Deactivate and return to Screen Ambient" : `Activate ${label} Mode`;
+      } else {
+        aEl.textContent = running ? `${label} Mode Active ✓` : `Activate ${label} Mode`;
+        aEl.className = "btn btn-sm " + (running ? "btn-active" : "btn-cta");
+      }
     }
   }
 
@@ -6043,6 +6051,14 @@ function activateMode(mode) {
   accentSynced = false;
   musicSynced = false;
   sendCommand({ action: "activate_mode", mode });
+}
+
+function toggleAmbientSubMode(mode) {
+  if (lastState?.enabled && lastState?.mode === mode) {
+    activateMode("ambient");
+    return;
+  }
+  activateMode(mode);
 }
 
 function startSyncForCurrentPage() {
