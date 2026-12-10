@@ -630,6 +630,7 @@
   .btn-preset { background: transparent; border-color: var(--border); color: var(--text-secondary); box-shadow: none; }
   .btn-preset:hover { background: var(--card-hover); border-color: var(--border-strong); color: var(--text); }
   .btn-active { background: var(--magenta-soft); border-color: var(--border-accent); color: var(--text); }
+  .btn-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
   .btn-danger { background: var(--err-bg); border-color: var(--err-border); color: var(--err); }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
 
@@ -3140,7 +3141,7 @@
       <div class="avatar-glow">MA</div>
       <div class="profile-meta">
         <strong>MacAmbient</strong>
-        <span id="sidebarStatus" class="num">come stai</span>
+        <span id="sidebarStatus" class="num">Connecting...</span>
       </div>
     </div>
   </aside>
@@ -3164,8 +3165,8 @@
       <div class="header-actions">
         <span id="activeProfileBadge" class="pill cyan hidden">Profile: --</span>
         <span id="sunElevBadge" class="pill hidden">Sun: --°</span>
-        <button class="btn" onclick="openMiniWindow()" title="Open compact controller">Mini ↗</button>
-        <button class="btn" onclick="saveConfig()" title="Changes auto-save — click to force immediate save">Save</button>
+        <button class="btn" onclick="openMiniWindow()" title="Open compact controller" aria-label="Open compact mini controller">Mini ↗</button>
+        <button id="saveConfigBtn" class="btn" onclick="saveConfig()" title="Changes auto-save — click to force immediate save">Save</button>
         <button id="toggleBtn" class="btn btn-cta" aria-pressed="true">Sync: ON</button>
       </div>
     </header>
@@ -3192,7 +3193,7 @@
           <div class="btn-cluster">
             <span id="lightsOnlineSummary" class="pill cyan num">5 lights</span>
             <button id="toggleHaImportBtn" class="btn btn-sm" onclick="toggleHaImportPanel()">+ Import from HA</button>
-            <button class="btn btn-sm btn-cta" onclick="allLightsPower(true)">All ON</button>
+            <button class="btn btn-sm btn-ok" onclick="allLightsPower(true)">All ON</button>
             <button class="btn btn-sm btn-danger" onclick="allLightsPower(false)">All OFF</button>
           </div>
         </div>
@@ -4943,13 +4944,47 @@ document.addEventListener("pointerdown", (ev) => {
   if (wrap && !wrap.contains(ev.target)) closeRecentSearches();
 });
 
+function clearLampSearch() {
+  const inp = document.getElementById("lampFilter");
+  if (inp) {
+    inp.value = "";
+    inp.focus();
+  }
+  filterLamps("");
+}
+
 function filterLamps(query) {
   const q = query.trim().toLowerCase();
   if (q && currentPage !== "lights" && currentPage !== "zones") navigate("lights");
-  document.querySelectorAll("#page-zones .lamp-row, #page-lights .light-ctrl-card").forEach(row => {
+  let visibleLights = 0;
+  document.querySelectorAll("#page-lights .light-ctrl-card").forEach(row => {
+    const txt = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
+    const match = !q || txt.includes(q);
+    row.classList.toggle("hidden", !match);
+    if (match) visibleLights += 1;
+  });
+  document.querySelectorAll("#page-zones .lamp-row").forEach(row => {
     const txt = (row.getAttribute("data-search") || row.textContent || "").toLowerCase();
     row.classList.toggle("hidden", Boolean(q) && !txt.includes(q));
   });
+  const grid = document.getElementById("lightsHubGrid");
+  let emptyEl = document.getElementById("lightsSearchEmpty");
+  if (grid && q && visibleLights === 0 && document.querySelectorAll("#page-lights .light-ctrl-card").length > 0) {
+    if (!emptyEl) {
+      emptyEl = document.createElement("div");
+      emptyEl.id = "lightsSearchEmpty";
+      emptyEl.className = "glass-card deck-card";
+      emptyEl.style.cssText = "grid-column:1/-1;align-items:center;text-align:center;padding:28px 20px;gap:10px;";
+      emptyEl.innerHTML = `
+        <strong style="font-size:15px;color:var(--text);">No matching lights</strong>
+        <span style="font-size:12.5px;color:var(--text-secondary);">Try another name, zone, or entity ID.</span>
+        <button type="button" class="btn btn-sm" onclick="clearLampSearch()">Clear search</button>
+      `;
+      grid.appendChild(emptyEl);
+    }
+  } else if (emptyEl) {
+    emptyEl.remove();
+  }
   if (recentSearchTimer) clearTimeout(recentSearchTimer);
   if (q.length >= 2) {
     recentSearchTimer = setTimeout(() => addRecentSearch(query), 900);
@@ -6861,6 +6896,18 @@ function saveGeneralAppSettings() {
 
 function saveConfig() {
   sendCommand({ action: "save" });
+  const btn = document.getElementById("saveConfigBtn");
+  if (btn) {
+    const prev = btn.dataset.origLabel || btn.textContent || "Save";
+    btn.dataset.origLabel = prev;
+    btn.textContent = "Saved ✓";
+    btn.classList.add("btn-ok");
+    if (btn._saveTimer) clearTimeout(btn._saveTimer);
+    btn._saveTimer = setTimeout(() => {
+      btn.textContent = btn.dataset.origLabel || "Save";
+      btn.classList.remove("btn-ok");
+    }, 1800);
+  }
   const msg = document.getElementById("msg");
   if (msg) {
     msg.textContent = "Saved to config.yaml";
