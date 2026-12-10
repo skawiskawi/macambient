@@ -1803,6 +1803,18 @@ class AmbientController:
             clean_lang = patch["webui_language"].strip().lower()
             if clean_lang in ("en", "pl"):
                 ui_cfg.language = "pl" if clean_lang == "pl" else "en"
+        if "webui_theme" in patch and isinstance(patch["webui_theme"], str):
+            clean_theme = patch["webui_theme"].strip().lower()
+            if clean_theme in ("glass", "minimalist"):
+                ui_cfg.theme = "minimalist" if clean_theme == "minimalist" else "glass"
+        if "webui_accent" in patch and isinstance(patch["webui_accent"], str):
+            clean_accent = patch["webui_accent"].strip()
+            if (
+                len(clean_accent) == 7
+                and clean_accent.startswith("#")
+                and all(ch in "0123456789abcdefABCDEF" for ch in clean_accent[1:])
+            ):
+                ui_cfg.accent_color = clean_accent.upper()
 
         if "spotify_client_id" in patch and isinstance(patch["spotify_client_id"], str):
             clean_cid = patch["spotify_client_id"].strip()
@@ -2299,6 +2311,8 @@ class AmbientController:
                 "webui_host": self.app_cfg.webui.host,
                 "webui_port": int(self.app_cfg.webui.port),
                 "webui_language": str(self.app_cfg.webui.language or "en"),
+                "webui_theme": str(self.app_cfg.webui.theme or "glass"),
+                "webui_accent": str(self.app_cfg.webui.accent_color or "#D14BFF"),
                 "spotify_redirect_uri": self.spotify_redirect_uri(),
             },
             "spotify_api": self.spotify_api.status(),

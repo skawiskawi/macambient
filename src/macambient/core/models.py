@@ -342,6 +342,8 @@ class WebUIConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = Field(default=8765, ge=1024, le=65535)
     language: Literal["en", "pl"] = "en"
+    theme: Literal["glass", "minimalist"] = "glass"
+    accent_color: str = "#D14BFF"
 
 
 class MusicLightConfig(BaseModel):

@@ -1980,5 +1980,38 @@ async def test_tunnel_same_origin_and_github_webhook(tmp_path: Path) -> None:
     assert update_calls == 1
 
 
+@pytest.mark.asyncio
+async def test_webui_theme_and_accent_settings(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    cfg = AppConfig()
+    assert cfg.webui.theme == "glass"
+    assert cfg.webui.accent_color == "#D14BFF"
+    atomic_save_config(cfg_path, cfg)
+
+    ctrl = AmbientController(cfg_path)
+    await ctrl.update_app_settings(
+        {
+            "webui_theme": "minimalist",
+            "webui_accent": "#ffffff",
+        }
+    )
+    assert ctrl.app_cfg.webui.theme == "minimalist"
+    assert ctrl.app_cfg.webui.accent_color == "#FFFFFF"
+
+    # Invalid values should be ignored
+    await ctrl.update_app_settings(
+        {
+            "webui_theme": "neon-invalid",
+            "webui_accent": "not-a-hex",
+        }
+    )
+    assert ctrl.app_cfg.webui.theme == "minimalist"
+    assert ctrl.app_cfg.webui.accent_color == "#FFFFFF"
+
+    payload = ctrl.get_snapshot()
+    assert payload["app_settings"]["webui_theme"] == "minimalist"
+    assert payload["app_settings"]["webui_accent"] == "#FFFFFF"
+
+
 
 
