@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from models import FlashPattern
+from macambient.core.models import FlashPattern
 
 
 def parse_color_input(color: Any) -> tuple[int, int, int]:

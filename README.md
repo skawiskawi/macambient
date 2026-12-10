@@ -52,7 +52,7 @@ HA_TOKEN=your_home_assistant_long_lived_access_token
 ### 2. Configure Lights & Home Assistant URL
 
 ```bash
-cp config.example.yaml config.yaml
+cp config/config.example.yaml config.yaml
 ```
 
 Edit `config.yaml` and set `home_assistant.url` along with your light entity IDs under `lights`.

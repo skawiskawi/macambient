@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from models import (
+from macambient.core.models import (
     AudioConfig,
     AudioPalette,
     LightFixtureConfig,

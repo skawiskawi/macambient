@@ -17,12 +17,12 @@ from typing import Any
 
 import numpy as np
 
-from color_math import (
+from macambient.core.color_math import (
     linear_to_srgb_scalar,
     oklab_to_linear_scalar,
     srgb01_array_to_oklab,
 )
-from models import AccentConfig
+from macambient.core.models import AccentConfig
 
 
 def _rgb_tuple_to_oklch(rgb: tuple[int, int, int]) -> tuple[float, float, float]:

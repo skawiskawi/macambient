@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-from models import AppConfig, FlashPattern
+from macambient.core.models import AppConfig, FlashPattern
 
 _FALLBACK_HTML = (
     "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
@@ -158,9 +158,10 @@ def is_allowed_ws_origin(
 
 def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     app = FastAPI(title="Mac Ambient Light")
-    html_file = Path(__file__).with_name("index.html")
-    mini_file = Path(__file__).with_name("mini.html")
-    i18n_file = Path(__file__).with_name("i18n.js")
+    static_dir = Path(__file__).with_name("static")
+    html_file = static_dir / "index.html"
+    mini_file = static_dir / "mini.html"
+    i18n_file = static_dir / "i18n.js"
 
     @app.get("/", response_class=HTMLResponse)
     @app.get("/lights", response_class=HTMLResponse)

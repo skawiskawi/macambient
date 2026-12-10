@@ -9,14 +9,14 @@ from typing import Any
 
 import numpy as np
 
-from color_math import (
+from macambient.core.color_math import (
     lerp_oklab_u8,
     linear_to_oklab_vec,
     linear_vec_to_srgb_u8,
     oklab_to_linear_vec,
     srgb_u8_to_linear_vec,
 )
-from models import ZoneState
+from macambient.core.models import ZoneState
 
 # 10 built-in color scenes (1st all-white studio + 9 vibrant color palettes)
 PALETTE_CATALOG: list[dict[str, Any]] = [

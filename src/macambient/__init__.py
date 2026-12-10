@@ -1,0 +1,1 @@
+"""MacAmbient package."""

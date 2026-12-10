@@ -14,7 +14,7 @@ import numpy as np
 import objc
 import Quartz
 
-from accent_engine import AccentEngine, AccentSettings, oklch_to_srgb255
+from macambient.engines.accent_engine import AccentEngine, AccentSettings, oklch_to_srgb255
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ def extract_palette_from_rgb_array(frame: np.ndarray) -> list[tuple[int, int, in
     if len(palette) < 4:
         seed = palette[0]
         arr = np.array([[[seed[0] / 255.0, seed[1] / 255.0, seed[2] / 255.0]]], dtype=np.float32)
-        from color_math import srgb01_array_to_oklab
+        from macambient.core.color_math import srgb01_array_to_oklab
 
         l_arr, a_arr, b_arr = srgb01_array_to_oklab(arr)
         l_v = max(0.55, float(l_arr[0, 0]))

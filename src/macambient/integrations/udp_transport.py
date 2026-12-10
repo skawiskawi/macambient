@@ -6,7 +6,7 @@ import struct
 import time
 from collections.abc import Sequence
 
-from models import LightTelemetry, TransportType
+from macambient.core.models import LightTelemetry, TransportType
 
 logger = logging.getLogger(__name__)
 

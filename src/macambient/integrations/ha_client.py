@@ -16,8 +16,8 @@ import websockets
 from websockets.asyncio.client import ClientConnection
 from websockets.exceptions import ConnectionClosed, WebSocketException
 
-from color_engine import estimate_kelvin_from_rgb, kelvin_to_srgb_unit
-from models import ColorCapability, LightTelemetry
+from macambient.core.models import ColorCapability, LightTelemetry
+from macambient.engines.color_engine import estimate_kelvin_from_rgb, kelvin_to_srgb_unit
 
 logger = logging.getLogger(__name__)
 _JITTER_RNG = random.SystemRandom()

@@ -12,14 +12,9 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from accent_engine import AccentEngine, AccentSettings
-from alerts import AlertOverlay, PomodoroManager, parse_color_input
-from audio_engine import AudioAnalyzer, AudioMetrics
-from color_engine import ColorEngine, compute_adaptive_bias, dt_adjusted_alpha
-from cover_art import extract_palette_from_rgb_array
-from ha_client import HomeAssistantClient, LightCommand, resolve_color_capability
-from main import AmbientController
-from models import (
+from macambient.app import AmbientController
+from macambient.core.alerts import AlertOverlay, PomodoroManager, parse_color_input
+from macambient.core.models import (
     AppConfig,
     AppProfileRule,
     AudioConfig,
@@ -37,11 +32,20 @@ from models import (
     default_presets,
     load_config,
 )
-from music_engine import PALETTE_CATALOG, MusicSyncEngine, default_music_config
-from scenes_engine import SceneEngine
-from spatial_mapper import apply_spatial_layout, compute_spatial_projection
-from udp_transport import build_ddp_packets, build_wled_drgb_packet
-from webui import create_webui_app, is_allowed_ws_origin
+from macambient.core.spatial_mapper import apply_spatial_layout, compute_spatial_projection
+from macambient.engines.accent_engine import AccentEngine, AccentSettings
+from macambient.engines.audio_engine import AudioAnalyzer, AudioMetrics
+from macambient.engines.color_engine import ColorEngine, compute_adaptive_bias, dt_adjusted_alpha
+from macambient.engines.music_engine import PALETTE_CATALOG, MusicSyncEngine, default_music_config
+from macambient.engines.scenes_engine import SceneEngine
+from macambient.integrations.cover_art import extract_palette_from_rgb_array
+from macambient.integrations.ha_client import (
+    HomeAssistantClient,
+    LightCommand,
+    resolve_color_capability,
+)
+from macambient.integrations.udp_transport import build_ddp_packets, build_wled_drgb_packet
+from macambient.web.webui import create_webui_app, is_allowed_ws_origin
 
 
 def test_color_config_rejects_inverted_brightness() -> None:
@@ -986,7 +990,7 @@ async def test_manual_lights_hub_controls_and_moods(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_cover_art_playback_progress_and_media_command() -> None:
-    from cover_art import CoverArtService
+    from macambient.integrations.cover_art import CoverArtService
 
     svc = CoverArtService(poll_interval_sec=0.0)
     calls: list[str] = []
@@ -1761,7 +1765,7 @@ async def test_activate_mode_auto_enables_lit_lights_and_closes_capture_on_bias(
 
 @pytest.mark.asyncio
 async def test_audio_stream_3815_does_not_stick_in_dashboard_error(tmp_path: Path) -> None:
-    from audio_capture import MacStereoAudioCapture
+    from macambient.macos.audio_capture import MacStereoAudioCapture
 
     cap = MacStereoAudioCapture()
     cap.running = True
@@ -1826,8 +1830,8 @@ async def test_webui_language_setting_and_i18n_script(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_spotify_api_hybrid_fallback_and_oauth(tmp_path: Path) -> None:
-    from cover_art import CoverArtService
-    from spotify_api import SpotifyWebAPIClient
+    from macambient.integrations.cover_art import CoverArtService
+    from macambient.integrations.spotify_api import SpotifyWebAPIClient
 
     sp = SpotifyWebAPIClient(
         client_id="cid_1234567890",
@@ -1905,8 +1909,8 @@ async def test_tunnel_same_origin_and_github_webhook(tmp_path: Path) -> None:
     from fastapi import HTTPException
     from starlette.requests import Request
 
-    from main import save_env_var
-    from webui import create_webui_app, is_allowed_ws_origin
+    from macambient.app import save_env_var
+    from macambient.web.webui import create_webui_app, is_allowed_ws_origin
 
     # 1) Same-origin behind Cloudflare Tunnel passes even when webui.host is 127.0.0.1
     assert is_allowed_ws_origin("https://mac.skawiskawi.pl", "127.0.0.1", "mac.skawiskawi.pl")

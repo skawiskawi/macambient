@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from models import LightFixtureConfig, RoomLayoutConfig
+from macambient.core.models import LightFixtureConfig, RoomLayoutConfig
 
 
 @dataclass(slots=True, frozen=True)

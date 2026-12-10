@@ -8,7 +8,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from color_math import (
+from macambient.core.color_math import (
     estimate_kelvin_from_rgb,
     kelvin_to_srgb_unit,
     linear_to_oklab_vec,
@@ -16,7 +16,7 @@ from color_math import (
     oklab_to_linear_vec,
     srgb_to_linear,
 )
-from models import (
+from macambient.core.models import (
     BiasConfig,
     ColorConfig,
     ExtractionMode,

@@ -5,9 +5,7 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
-from accent_engine import oklch_to_srgb255
-from color_engine import is_night_cap_active
-from models import (
+from macambient.core.models import (
     ColorConfig,
     LightFixtureConfig,
     RoomLayoutConfig,
@@ -15,6 +13,8 @@ from models import (
     SceneName,
     ZoneState,
 )
+from macambient.engines.accent_engine import oklch_to_srgb255
+from macambient.engines.color_engine import is_night_cap_active
 
 SCENE_CATALOG: list[dict[str, str]] = [
     {
