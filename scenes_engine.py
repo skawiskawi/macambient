@@ -53,6 +53,54 @@ SCENE_CATALOG: list[dict[str, str]] = [
         "subtitle": "Pulsing magenta, electric cyan, and midnight violet",
         "accent": "#cb3cff",
     },
+    {
+        "id": "forest",
+        "name": "Emerald Forest",
+        "subtitle": "Lush moss greens with warm sunbeams filtering through leaves",
+        "accent": "#22c55e",
+    },
+    {
+        "id": "sunset",
+        "name": "Golden Sunset",
+        "subtitle": "Warm coral, peach, and deep twilight plum horizon",
+        "accent": "#ff5e7e",
+    },
+    {
+        "id": "cosmos",
+        "name": "Deep Cosmos",
+        "subtitle": "Indigo nebulae drifting with violet and starlight shimmer",
+        "accent": "#818cf8",
+    },
+    {
+        "id": "sakura",
+        "name": "Sakura Breeze",
+        "subtitle": "Soft cherry blossom pink, warm ivory, and gentle lavender",
+        "accent": "#f472b6",
+    },
+    {
+        "id": "lava",
+        "name": "Volcanic Lava",
+        "subtitle": "Slow-flowing molten crimson, ember orange, and deep glow",
+        "accent": "#ef4444",
+    },
+    {
+        "id": "arctic",
+        "name": "Arctic Ice",
+        "subtitle": "Crisp glacier cyan, frost mint, and cool polar cobalt",
+        "accent": "#38bdf8",
+    },
+    {
+        "id": "rainbow",
+        "name": "Prism Spectrum",
+        "subtitle": "Silky full-spectrum OKLCH color wave gliding across the room",
+        "accent": "#a855f7",
+    },
+    {
+        "id": "candlelight",
+        "name": "Candlelight",
+        "subtitle": "Calm intimate warm glow with gentle organic flame sway",
+        "accent": "#f59e0b",
+    },
 ]
 
 
@@ -220,6 +268,77 @@ class SceneEngine:
                 chroma = 0.18 - 0.05 * frac
             bri_mult = 0.42 + 0.58 * cycle
             return 0.70, chroma, hue, bri_mult
+
+        if scene == "forest":
+            canopy = 0.5 + 0.5 * math.sin(t * 0.32 + spatial * 3.5)
+            sunbeam = 0.5 + 0.5 * math.sin(t * 0.71 - spatial * 5.2 + height_z * 2.4)
+            # Deep emerald (148°) -> moss (128°) -> warm sunlit leaf (98°)
+            hue = 148.0 - 46.0 * (0.55 * canopy + 0.45 * sunbeam * height_z)
+            chroma = 0.16 + 0.04 * sunbeam
+            bri_mult = 0.55 + 0.42 * (0.6 * canopy + 0.4 * sunbeam)
+            return 0.67, chroma, hue, bri_mult
+
+        if scene == "sunset":
+            drift = 0.5 + 0.5 * math.sin(t * 0.24 + spatial * 2.6)
+            glow = 0.5 + 0.5 * math.cos(t * 0.48 - spatial * 1.9)
+            # Twilight plum (325°) -> coral rose (14°) -> golden peach (52°)
+            hue = (325.0 + 87.0 * (0.65 * drift + 0.35 * glow)) % 360.0
+            chroma = 0.19 + 0.04 * glow
+            bri_mult = 0.56 + 0.40 * drift
+            return 0.69, chroma, hue, bri_mult
+
+        if scene == "cosmos":
+            nebula = 0.5 + 0.5 * math.sin(t * 0.28 + spatial * 3.1)
+            star = max(0.0, math.sin(t * 1.9 + spatial * 13.0)) ** 6
+            # Deep space indigo (268°) -> nebula violet (302°) with starlight lift
+            hue = 264.0 + 42.0 * nebula - 28.0 * star
+            chroma = 0.18 * (1.0 - 0.45 * star)
+            bri_mult = 0.46 + 0.34 * nebula + 0.32 * star
+            return 0.58 + 0.18 * star, chroma, hue, bri_mult
+
+        if scene == "sakura":
+            breeze = 0.5 + 0.5 * math.sin(t * 0.38 + spatial * 3.4)
+            petal = 0.5 + 0.5 * math.sin(t * 0.85 - spatial * 4.8)
+            # Blossom pink (348°) -> lavender (316°) -> warm ivory tint
+            hue = 316.0 + 36.0 * breeze
+            chroma = 0.11 + 0.05 * petal
+            bri_mult = 0.66 + 0.28 * (0.5 * breeze + 0.5 * petal)
+            return 0.78, chroma, hue, bri_mult
+
+        if scene == "lava":
+            magma = 0.5 + 0.5 * math.sin(t * 0.40 + spatial * 4.6)
+            surge = 0.5 + 0.5 * math.sin(t * 0.92 - spatial * 6.4)
+            # Deep crimson (18°) -> molten orange-amber (46°)
+            hue = 18.0 + 28.0 * (0.65 * magma + 0.35 * surge)
+            chroma = 0.21 + 0.03 * surge
+            bri_mult = 0.48 + 0.50 * (0.7 * magma + 0.3 * surge)
+            return 0.63, chroma, hue, bri_mult
+
+        if scene == "arctic":
+            glacier = 0.5 + 0.5 * math.sin(t * 0.34 + spatial * 3.6)
+            frost = 0.5 + 0.5 * math.cos(t * 0.78 + spatial * 5.4)
+            # Frost mint (188°) -> glacier cyan (212°) -> polar cobalt (238°)
+            hue = 188.0 + 50.0 * (0.6 * glacier + 0.4 * frost)
+            chroma = 0.14 + 0.04 * glacier
+            bri_mult = 0.62 + 0.34 * frost
+            return 0.75, chroma, hue, bri_mult
+
+        if scene == "rainbow":
+            hue = (t * 28.0 + spatial * 120.0) % 360.0
+            shimmer = 0.5 + 0.5 * math.sin(t * 0.65 + spatial * 2.5)
+            return 0.72, 0.20, hue, 0.72 + 0.22 * shimmer
+
+        if scene == "candlelight":
+            sway = (
+                0.62
+                + 0.20 * math.sin(t * 1.8 + spatial * 4.2)
+                + 0.12 * math.sin(t * 4.1 - spatial * 6.7)
+                + 0.06 * math.sin(t * 7.9 + spatial * 2.1)
+            )
+            hue = 52.0 + 14.0 * sway
+            chroma = 0.14 + 0.02 * sway
+            bri_mult = 0.58 + 0.30 * max(0.0, min(1.0, sway))
+            return 0.71, chroma, hue, bri_mult
 
         # cyberpunk
         pulse = 0.5 + 0.5 * math.sin(t * 0.95 + spatial * 4.8)

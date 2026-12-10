@@ -2780,9 +2780,6 @@
           <span>Zones & Response</span>
           <span id="navZonesCount" class="pill cyan num" style="font-size:10px;">5</span>
         </button>
-        <button id="nav-profiles" class="nav-sub-btn" onclick="navigate('profiles')">
-          <span>Auto-Profiles</span>
-        </button>
       </div>
 
       <!-- 3. MUSIC SYNC -->
@@ -3703,25 +3700,7 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Pomodoro & Light Notifications</h3>
-          </div>
-          <span id="pomoCyclesPill" class="pill cyan num">Cycles: 0</span>
-        </div>
-
-        <div class="pomo-display">
-          <div>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span id="pomoClockTxt" class="pomo-clock">25:00</span>
-              <span id="pomoPhaseBadge" class="pill">Ready</span>
-            </div>
-            <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px;">Work end → green breathe · Back to focus → cyan double blink</div>
-          </div>
-          <div class="btn-cluster">
-            <input id="pomoWorkMin" type="number" min="1" max="120" value="25" style="width:68px;" title="Focus duration (min)">
-            <input id="pomoBreakMin" type="number" min="1" max="60" value="5" style="width:64px;" title="Break duration (min)">
-            <button id="pomoStartBtn" class="btn btn-sm btn-cta" onclick="pomoCmd('start')">Start</button>
-            <button class="btn btn-sm" onclick="pomoCmd('pause')">Pause</button>
-            <button class="btn btn-sm" onclick="pomoCmd('reset')">Reset</button>
+            <h3 class="deck-title">Light Notifications</h3>
           </div>
         </div>
 
@@ -3754,15 +3733,6 @@
         </div>
 
         <div id="flashCurlSnippet" class="code-snippet">curl -X POST http://127.0.0.1:8765/api/flash -H "Content-Type: application/json" -d '{"color":"#14ca74","pattern":"breathe","duration_ms":1600}'</div>
-      </div>
-
-      <div class="glass-card deck-card">
-        <div class="deck-header">
-          <div>
-            <h3 class="deck-title">macOS Global Hotkeys</h3>
-          </div>
-        </div>
-        <div id="hotkeyLegendGrid" class="hotkey-grid"></div>
       </div>
     </section>
 
@@ -3797,73 +3767,6 @@
           <span id="zoneEditorStatus" class="pill cyan num">Select a light on the map above</span>
         </div>
         <canvas id="zoneCanvas" width="800" height="450"></canvas>
-      </div>
-    </section>
-
-    <!-- ==========================================
-         PAGE: macOS APP AUTO-PROFILES
-         ========================================== -->
-    <section id="page-profiles" class="page-view" aria-label="App Auto-Profiles">
-      <div class="glass-card deck-card">
-        <div class="deck-header">
-          <div>
-            <h3 class="deck-title">App Auto-Profiles</h3>
-          </div>
-          <label class="check-pill">
-            <input id="autoProfileToggle" type="checkbox" checked onchange="toggleAutoProfile(this.checked)">
-            Auto-profiles enabled
-          </label>
-        </div>
-
-        <div id="appRulesList" class="lamp-list"></div>
-
-        <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-direction:column;gap:12px;">
-          <div class="deck-header" style="padding-bottom:0;border:none;">
-            <strong style="font-size:13.5px;">Add New Rule</strong>
-            <button class="btn btn-sm" onclick="fetchRunningApps()">Detect Open macOS Apps ↻</button>
-          </div>
-          <div id="runningAppsChips" class="app-chip-list"></div>
-          <div class="grid-2">
-            <div class="field">
-              <div class="field-head"><span>Rule Name</span></div>
-              <input id="ruleName" type="text" placeholder="e.g. Spotify / Cinema" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
-            </div>
-            <div class="field">
-              <div class="field-head"><span>Bundle IDs (comma-separated)</span></div>
-              <input id="ruleBundles" type="text" placeholder="com.spotify.client" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
-            </div>
-            <div class="field">
-              <div class="field-head"><span>App Names (comma-separated)</span></div>
-              <input id="ruleApps" type="text" placeholder="Spotify" style="background:var(--input-bg);border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px;">
-            </div>
-            <div class="grid-2">
-              <div class="field">
-                <div class="field-head"><span>Mode</span></div>
-                <select id="ruleMode">
-                  <option value="ambient">Ambient</option>
-                  <option value="bias">Bias</option>
-                  <option value="music">Music</option>
-                  <option value="accent">Accent</option>
-                  <option value="scenes">Scenes</option>
-                </select>
-              </div>
-              <div class="field">
-                <div class="field-head"><span>Preset (optional)</span></div>
-                <select id="rulePreset">
-                  <option value="">— unchanged —</option>
-                  <option value="natural">Natural</option>
-                  <option value="film">Film</option>
-                  <option value="cinema_accent">Cinema Accent</option>
-                  <option value="game">Game</option>
-                  <option value="relax">Relax</option>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div>
-            <button class="btn btn-sm btn-cta" onclick="addAppRule()">+ Add Rule</button>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -4099,10 +4002,6 @@
             Restore lights when stopping sync
           </label>
           <label class="check-pill">
-            <input id="cfg_hotkeys_enabled" type="checkbox" checked>
-            Enable global macOS hotkeys
-          </label>
-          <label class="check-pill">
             <input id="cfg_manual_override_enabled" type="checkbox" checked>
             Smart Manual Override detection
           </label>
@@ -4222,10 +4121,6 @@ const PAGE_META = {
   room: {
     title: "Room Map",
     subtitle: "Light placement and 16:9 screen zones"
-  },
-  profiles: {
-    title: "Auto-Profiles",
-    subtitle: "Switch modes automatically based on the active app"
   },
   zones: {
     title: "Zones & Response",
@@ -4490,7 +4385,7 @@ function navigate(page, pushHash = true) {
   if (lastState) updateSyncPausedBanner(lastState);
   for (const [mId, pages] of [
     ["mobnav-lights", ["lights", "room", "calibration"]],
-    ["mobnav-ambient", ["dashboard", "ambient", "bias", "accent", "scenes", "zones", "profiles"]],
+    ["mobnav-ambient", ["dashboard", "ambient", "bias", "accent", "scenes", "zones"]],
     ["mobnav-music", ["music"]],
     ["mobnav-settings", ["settings"]]
   ]) {
@@ -6186,7 +6081,6 @@ function renderAppSettings(s) {
 
   setChk("cfg_autostart", cfg.autostart);
   setChk("cfg_restore_on_stop", cfg.restore_on_stop);
-  setChk("cfg_hotkeys_enabled", cfg.hotkeys_enabled);
   setChk("cfg_manual_override_enabled", cfg.manual_override_enabled);
   const ovMin = Math.max(1, Math.min(180, Math.round((Number(cfg.manual_override_timeout_sec) || 1800) / 60)));
   setVal("cfg_override_min", ovMin);
@@ -6413,7 +6307,6 @@ function saveGeneralAppSettings() {
   const patch = {
     autostart: Boolean(document.getElementById("cfg_autostart")?.checked),
     restore_on_stop: Boolean(document.getElementById("cfg_restore_on_stop")?.checked),
-    hotkeys_enabled: Boolean(document.getElementById("cfg_hotkeys_enabled")?.checked),
     manual_override_enabled: Boolean(document.getElementById("cfg_manual_override_enabled")?.checked),
     manual_override_timeout_sec: (parseInt(document.getElementById("cfg_override_min")?.value || "30", 10) || 30) * 60,
     night_cap_enabled: Boolean(document.getElementById("cfg_nc_enabled")?.checked),
@@ -8557,14 +8450,9 @@ function renderV32Extensions(s) {
     if (box && !box.innerHTML.trim()) renderPerLampCalibration(s, lid);
   }
 
-  // Scenes, Pomodoro, Alerts, Hotkeys
+  // Scenes & Light Alerts
   if (s.scene_settings) renderScenesSection(s);
-  if (s.pomodoro) renderPomodoro(s.pomodoro);
-  if (s.hotkeys) renderHotkeys(s.hotkeys);
   if (s.lights) populateAlertTargets(s.lights);
-
-  // Auto-Profiles
-  renderAppRules(s);
 
   // Room 2.5D & Zone Editor
   if (currentPage === "room") {
@@ -8627,25 +8515,6 @@ function pushSceneSettings() {
   sendCommand({ action: "scene_update", patch: { speed, brightness, saturation } });
 }
 
-function renderPomodoro(p) {
-  const m = Math.floor((p.remaining_sec || 0) / 60);
-  const sec = (p.remaining_sec || 0) % 60;
-  const clock = document.getElementById("pomoClockTxt");
-  if (clock) clock.textContent = `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
-  const badge = document.getElementById("pomoPhaseBadge");
-  const map = { idle: ["Ready", "pill"], work: ["Focus", "pill cyan"], break: ["Break", "pill ok"] };
-  const [txt, cls] = map[p.phase] || [p.phase, "pill"];
-  if (badge) { badge.textContent = p.running ? `${txt} · ON` : txt; badge.className = cls; }
-  const cyc = document.getElementById("pomoCyclesPill");
-  if (cyc) cyc.textContent = `Cycles: ${p.completed_cycles || 0}`;
-}
-
-function pomoCmd(cmd) {
-  const work_min = parseInt(document.getElementById("pomoWorkMin").value, 10) || 25;
-  const break_min = parseInt(document.getElementById("pomoBreakMin").value, 10) || 5;
-  sendCommand({ action: "pomodoro", cmd, work_min, break_min });
-}
-
 function populateAlertTargets(lights) {
   const sel = document.getElementById("alertTargetLamp");
   if (!sel) return;
@@ -8675,102 +8544,6 @@ function sendCustomFlash() {
 
 function quickFlash(color, pattern) {
   sendCommand({ action: "flash_alert", color, pattern, duration_ms: 1500, brightness: 235 });
-}
-
-function renderHotkeys(list) {
-  if (hotkeysRendered) return;
-  const grid = document.getElementById("hotkeyLegendGrid");
-  if (!grid) return;
-  grid.innerHTML = list.map(h =>
-    `<div class="hotkey-row"><span>${escapeHtml(h.label)}</span><span class="kbd">${escapeHtml(h.combo)}</span></div>`
-  ).join("");
-  hotkeysRendered = true;
-}
-
-function toggleAutoProfile(enabled) {
-  sendCommand({ action: "set_auto_profile", enabled });
-}
-
-function renderAppRules(s) {
-  const toggle = document.getElementById("autoProfileToggle");
-  if (toggle && document.activeElement !== toggle) toggle.checked = Boolean(s.auto_profile_enabled);
-  const rules = s.app_rules || [];
-  const key = JSON.stringify(rules);
-  if (key === rulesBuiltKey) return;
-  rulesBuiltKey = key;
-  const box = document.getElementById("appRulesList");
-  if (!box) return;
-  box.innerHTML = "";
-  if (!rules.length) {
-    box.innerHTML = `<div class="rule-card"><span style="color:var(--text-muted);">No app rules defined yet.</span></div>`;
-    return;
-  }
-  rules.forEach((r, idx) => {
-    const card = document.createElement("div");
-    card.className = "rule-card";
-    const appsTxt = [...(r.match_app_names || []), ...(r.match_bundle_ids || [])].join(", ");
-    card.innerHTML = `
-      <div>
-        <strong style="font-size:13px;">${escapeHtml(r.name)}</strong>
-        <div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(appsTxt || "no matchers")}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span class="pill cyan">${escapeHtml(r.mode || "—")}</span>
-        ${r.preset ? `<span class="pill magenta">${escapeHtml(r.preset)}</span>` : ""}
-        <button id="delRule_${idx}" type="button" class="btn btn-sm">Delete</button>
-      </div>
-    `;
-    box.appendChild(card);
-    const delBtn = document.getElementById(`delRule_${idx}`);
-    if (delBtn) delBtn.addEventListener("click", () => sendCommand({ action: "delete_app_rule", index: idx }));
-  });
-}
-
-async function fetchRunningApps() {
-  const box = document.getElementById("runningAppsChips");
-  if (!box) return;
-  box.textContent = "Fetching open macOS apps...";
-  try {
-    const resp = await fetch("/api/apps");
-    const data = await resp.json();
-    box.innerHTML = "";
-    for (const app of (data.apps || [])) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "app-chip";
-      chip.textContent = app.name;
-      chip.title = app.bundle_id;
-      chip.addEventListener("click", () => {
-        const nEl = document.getElementById("ruleName");
-        const bEl = document.getElementById("ruleBundles");
-        const aEl = document.getElementById("ruleApps");
-        if (!nEl.value.trim()) nEl.value = app.name;
-        bEl.value = bEl.value ? `${bEl.value}, ${app.bundle_id}` : app.bundle_id;
-        aEl.value = aEl.value ? `${aEl.value}, ${app.name}` : app.name;
-      });
-      box.appendChild(chip);
-    }
-  } catch {
-    box.textContent = "Failed to load running apps list.";
-  }
-}
-
-function addAppRule() {
-  const name = document.getElementById("ruleName").value.trim();
-  if (!name) return;
-  const splitCsv = (s) => s.split(",").map(x => x.trim()).filter(Boolean);
-  const rule = {
-    name,
-    match_bundle_ids: splitCsv(document.getElementById("ruleBundles").value),
-    match_app_names: splitCsv(document.getElementById("ruleApps").value),
-    mode: document.getElementById("ruleMode").value || null,
-    preset: document.getElementById("rulePreset").value || null,
-    enabled: true
-  };
-  sendCommand({ action: "save_app_rule", index: null, rule });
-  document.getElementById("ruleName").value = "";
-  document.getElementById("ruleBundles").value = "";
-  document.getElementById("ruleApps").value = "";
 }
 
 /* --- 2.5D ROOM MAP (SVG) + 16:9 ZONE EDITOR (CANVAS) --- */

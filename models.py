@@ -21,7 +21,22 @@ TransportType = Literal["ha", "udp_ddp", "udp_wled"]
 LightRole = Literal["monitor", "ambient", "accent"]
 ColorCapability = Literal["rgb", "color_temp", "brightness", "onoff"]
 WallSide = Literal["top", "bottom", "left", "right"]
-SceneName = Literal["fireplace", "aurora", "ocean", "storm", "sunrise", "cyberpunk"]
+SceneName = Literal[
+    "fireplace",
+    "aurora",
+    "ocean",
+    "storm",
+    "sunrise",
+    "cyberpunk",
+    "forest",
+    "sunset",
+    "cosmos",
+    "sakura",
+    "lava",
+    "arctic",
+    "rainbow",
+    "candlelight",
+]
 FlashPattern = Literal["pulse", "breathe", "double_blink"]
 MusicRole = Literal[
     "wash",

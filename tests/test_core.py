@@ -481,6 +481,14 @@ def test_scene_engine_all_procedural_scenes_and_strip() -> None:
         "storm",
         "sunrise",
         "cyberpunk",
+        "forest",
+        "sunset",
+        "cosmos",
+        "sakura",
+        "lava",
+        "arctic",
+        "rainbow",
+        "candlelight",
     )
     for sc_name in all_scenes:
         engine = SceneEngine(
