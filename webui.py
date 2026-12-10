@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import json
 import time
 from collections.abc import Sequence
@@ -10,7 +11,7 @@ from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from models import AppConfig, FlashPattern
@@ -110,30 +111,52 @@ class ControllerProtocol(Protocol):
     async def import_ha_lights(self, items: Sequence[Any]) -> list[dict[str, Any]]: ...
     async def delete_light(self, light_id: str) -> bool: ...
     async def update_app_settings(self, patch: dict[str, Any]) -> dict[str, Any]: ...
+    def spotify_begin_oauth(self) -> str: ...
+    async def spotify_finish_oauth(self, code: str, state: str) -> None: ...
+    async def spotify_control(self, action: str, value: Any = None) -> bool: ...
     def update_settings(self, settings: dict[str, Any]) -> None: ...
     def apply_preset(self, name: str) -> None: ...
     def clear_manual_override(self, light_id: str | None = None) -> None: ...
     def save_config(self) -> None: ...
 
 
-def is_allowed_ws_origin(origin: str | None, configured_host: str) -> bool:
-    """Rejects cross-site browser requests while allowing local clients."""
+def is_allowed_ws_origin(
+    origin: str | None,
+    configured_host: str,
+    request_host: str | None = None,
+) -> bool:
+    """Rejects cross-site browser requests while allowing local and same-origin LAN clients."""
     if not origin:
         return True
     parsed = urlparse(origin)
     if parsed.scheme not in ("http", "https"):
         return False
     allowed_hosts = {"127.0.0.1", "localhost", "::1", "[::1]", "testserver"}
-    if configured_host and configured_host != "0.0.0.0":
-        allowed_hosts.add(configured_host.lower())
+    cfg = (configured_host or "").strip().lower()
+    if cfg and cfg not in ("0.0.0.0", "::"):
+        allowed_hosts.add(cfg)
     host = (parsed.hostname or "").lower()
-    return host in allowed_hosts
+    if host in allowed_hosts:
+        return True
+    if cfg in ("0.0.0.0", "::"):
+        if request_host:
+            req_hostname = (urlparse(f"http://{request_host}").hostname or "").lower()
+            return bool(req_hostname) and host == req_hostname
+        if host.endswith(".local"):
+            return True
+        try:
+            ip = ipaddress.ip_address(host)
+            return ip.is_private or ip.is_loopback or ip.is_link_local
+        except ValueError:
+            return False
+    return False
 
 
 def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     app = FastAPI(title="Mac Ambient Light")
     html_file = Path(__file__).with_name("index.html")
     mini_file = Path(__file__).with_name("mini.html")
+    i18n_file = Path(__file__).with_name("i18n.js")
 
     @app.get("/", response_class=HTMLResponse)
     @app.get("/lights", response_class=HTMLResponse)
@@ -147,6 +170,15 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
             html_file.read_text(encoding="utf-8") if html_file.exists() else _FALLBACK_HTML
         )
         return HTMLResponse(content=content, headers={"Cache-Control": "no-store"})
+
+    @app.get("/i18n.js")
+    async def i18n_script() -> Response:
+        content = i18n_file.read_text(encoding="utf-8") if i18n_file.exists() else ""
+        return Response(
+            content=content,
+            media_type="application/javascript; charset=utf-8",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/mini", response_class=HTMLResponse)
     async def mini_view() -> HTMLResponse:
@@ -179,6 +211,28 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
+    @app.get("/api/spotify/login")
+    async def api_spotify_login() -> Response:
+        try:
+            url = controller.spotify_begin_oauth()
+            return RedirectResponse(url=url, status_code=302)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/spotify/callback")
+    async def api_spotify_callback(
+        code: str | None = None,
+        state: str | None = None,
+        error: str | None = None,
+    ) -> Response:
+        if error or not code or not state:
+            return RedirectResponse(url="/settings?spotify=error", status_code=302)
+        try:
+            await controller.spotify_finish_oauth(code, state)
+            return RedirectResponse(url="/settings?spotify=connected", status_code=302)
+        except Exception:
+            return RedirectResponse(url="/settings?spotify=error", status_code=302)
+
     @app.post("/api/mode")
     async def api_mode(req: ModeRequest, request: Request) -> JSONResponse:
         origin = request.headers.get("origin")
@@ -207,8 +261,9 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
     @app.websocket("/ws")
     async def ws_endpoint(websocket: WebSocket) -> None:
         origin = websocket.headers.get("origin")
+        req_host = websocket.headers.get("host")
         cfg_host = controller.app_cfg.webui.host
-        if not is_allowed_ws_origin(origin, cfg_host):
+        if not is_allowed_ws_origin(origin, cfg_host, req_host):
             await websocket.close(code=1008)
             return
 
@@ -419,6 +474,10 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                     patch = msg.get("patch")
                     if isinstance(patch, dict):
                         await controller.update_app_settings(patch)
+                elif action == "spotify_control":
+                    sp_cmd = str(msg.get("cmd", "")).strip()
+                    if sp_cmd:
+                        await controller.spotify_control(sp_cmd, msg.get("value"))
                 elif action == "update_settings":
                     settings = msg.get("settings")
                     if isinstance(settings, dict):

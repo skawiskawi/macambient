@@ -162,8 +162,12 @@ def _detect_image_mime(data: bytes) -> str:
 class CoverArtService:
     """Fetches Now Playing artwork on macOS (Spotify / Apple Music) & extracts OKLCH colors."""
 
-    def __init__(self, poll_interval_sec: float = 3.5) -> None:
+    def __init__(
+        self, poll_interval_sec: float = 3.5, spotify_api: Any = None
+    ) -> None:
         self.poll_interval_sec = poll_interval_sec
+        self.spotify_api = spotify_api
+        self._using_remote_spotify: bool = False
         self._last_poll_mono: float = 0.0
         self._last_track_key: str = ""
         self._inflight: bool = False
@@ -258,7 +262,18 @@ end tell
         return False
 
     async def media_command(self, cmd: str, position_sec: float | None = None) -> bool:
-        ok = await asyncio.to_thread(self._media_command_sync, cmd, position_sec)
+        use_remote = (
+            self._using_remote_spotify
+            and self.spotify_api is not None
+            and self.spotify_api.connected
+        )
+        ok = False
+        if use_remote:
+            ok = await self.spotify_api.media_command(cmd, position_sec)
+        else:
+            ok = await asyncio.to_thread(self._media_command_sync, cmd, position_sec)
+            if not ok and self.spotify_api is not None and self.spotify_api.connected:
+                ok = await self.spotify_api.media_command(cmd, position_sec)
         if ok:
             if cmd == "seek" and position_sec is not None:
                 self.telemetry["position_sec"] = max(0.0, float(position_sec))
@@ -298,6 +313,32 @@ end tell
         self._last_poll_mono = now
         try:
             info = await asyncio.to_thread(self._query_now_playing_sync)
+            sp_pb: dict[str, Any] | None = None
+            if self.spotify_api is not None and self.spotify_api.connected:
+                sp_pb = await self.spotify_api.poll_playback(force=force)
+
+            # Hybrid fallback: if local Mac Spotify/Music is idle (or paused while
+            # Spotify Connect is actively playing on another device), use Spotify API!
+            use_sp_fallback = bool(
+                sp_pb
+                and sp_pb.get("track")
+                and (info is None or (not info[4] and bool(sp_pb.get("is_playing"))))
+            )
+            if use_sp_fallback and sp_pb is not None:
+                dev_name = str((sp_pb.get("device") or {}).get("name") or "Remote")
+                info = (
+                    f"spotify_connect:{dev_name}",
+                    str(sp_pb.get("artist") or ""),
+                    str(sp_pb.get("track") or ""),
+                    str(sp_pb.get("artwork_url") or ""),
+                    bool(sp_pb.get("is_playing")),
+                    float(sp_pb.get("position_sec") or 0.0),
+                    float(sp_pb.get("duration_sec") or 0.0),
+                )
+                self._using_remote_spotify = True
+            else:
+                self._using_remote_spotify = False
+
             if info is None:
                 if self._last_track_key:
                     self._last_track_key = ""

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -11,7 +12,25 @@ import CoreMedia
 import Foundation
 import numpy as np
 import objc
+import Quartz
 import ScreenCaptureKit
+
+logger = logging.getLogger(__name__)
+
+_SC_ERROR_NO_CAPTURE_SOURCE = -3815
+_NO_DISPLAY_MSG = "Audio capture paused: no active display available (retrying...)"
+
+
+def _is_no_capture_source_error(error: Any) -> bool:
+    if error is None:
+        return False
+    try:
+        code_fn = getattr(error, "code", None)
+        if callable(code_fn) and int(code_fn()) == _SC_ERROR_NO_CAPTURE_SOURCE:
+            return True
+    except Exception:
+        pass
+    return f"Code={_SC_ERROR_NO_CAPTURE_SOURCE}" in str(error)
 
 try:
     _SC_OUTPUT_PROTOCOLS = [objc.protocolNamed("SCStreamOutput")]
@@ -68,23 +87,41 @@ class MacStereoAudioCapture:
         self._stream: Any = None
         self._delegate: Any = None
         self._stream_delegate: Any = None
+        self._stopping: bool = False
+        self._retry_after_mono: float = 0.0
         self.running = False
         self.last_error: str | None = None
 
+    def clear_error(self) -> None:
+        self.last_error = None
+        self._retry_after_mono = 0.0
+
+    def can_retry(self, now_mono: float | None = None) -> bool:
+        now = time.monotonic() if now_mono is None else float(now_mono)
+        return now >= self._retry_after_mono
+
     def _on_stream_stopped(self, error: Any) -> None:
-        if error is not None:
-            self.last_error = f"Audio stream stopped: {error}"
         self.running = False
         self._stream = None
         with self._lock:
             self._ring_l.fill(0.0)
             self._ring_r.fill(0.0)
             self._has_signal = False
+        if self._stopping or error is None:
+            return
+        logger.warning("Audio SCStream stopped: %s", error)
+        if _is_no_capture_source_error(error):
+            # Display sleep / lock / monitor disconnect (-3815): allow clean auto-reconnect
+            # without leaving a stale raw NSError banner stuck in the dashboard.
+            self._retry_after_mono = time.monotonic() + 1.0
+            return
+        self.last_error = f"Audio stream stopped: {error}"
 
     async def start(self) -> None:
         if self.running:
             return
         self.last_error = None
+        self._stopping = False
         loop = asyncio.get_running_loop()
 
         content_fut: asyncio.Future[Any] = loop.create_future()
@@ -93,78 +130,114 @@ class MacStereoAudioCapture:
             if content_fut.done():
                 return
             if error is not None:
-                loop.call_soon_threadsafe(
-                    content_fut.set_exception, RuntimeError(f"SCShareableContent: {error}")
-                )
+                if _is_no_capture_source_error(error):
+                    loop.call_soon_threadsafe(
+                        content_fut.set_exception,
+                        RuntimeError(_NO_DISPLAY_MSG),
+                    )
+                else:
+                    loop.call_soon_threadsafe(
+                        content_fut.set_exception, RuntimeError(f"SCShareableContent: {error}")
+                    )
             else:
                 loop.call_soon_threadsafe(content_fut.set_result, content)
 
-        with objc.autorelease_pool():
-            ScreenCaptureKit.SCShareableContent.getShareableContentWithCompletionHandler_(
-                on_content
-            )
-        content = await content_fut
+        try:
+            with objc.autorelease_pool():
+                ScreenCaptureKit.SCShareableContent.getShareableContentWithCompletionHandler_(
+                    on_content
+                )
+            async with asyncio.timeout(5.0):
+                content = await content_fut
 
-        with objc.autorelease_pool():
-            displays = content.displays()
-            if not displays:
-                raise RuntimeError("No active display found for ScreenCaptureKit audio stream.")
+            with objc.autorelease_pool():
+                displays = content.displays()
+                if not displays:
+                    raise RuntimeError(_NO_DISPLAY_MSG)
 
-            sc_filter = ScreenCaptureKit.SCContentFilter.alloc().initWithDisplay_excludingWindows_(
-                displays[0], []
-            )
-            cfg = ScreenCaptureKit.SCStreamConfiguration.alloc().init()
-            cfg.setWidth_(2)
-            cfg.setHeight_(2)
-            cfg.setMinimumFrameInterval_(CoreMedia.CMTimeMake(1, 1))
-            cfg.setShowsCursor_(False)
-            if hasattr(cfg, "setCapturesAudio_"):
-                cfg.setCapturesAudio_(True)
-            if hasattr(cfg, "setExcludesCurrentProcessAudio_"):
-                cfg.setExcludesCurrentProcessAudio_(True)
-            if hasattr(cfg, "setSampleRate_"):
-                cfg.setSampleRate_(self.sample_rate)
-            if hasattr(cfg, "setChannelCount_"):
-                cfg.setChannelCount_(2)
+                target_display = displays[0]
+                try:
+                    main_id = int(Quartz.CGMainDisplayID())
+                    for disp in displays:
+                        if int(disp.displayID()) == main_id:
+                            target_display = disp
+                            break
+                except Exception:
+                    pass
 
-            stream_delegate = _StereoStreamDelegate.alloc().initWithOnStop_(
-                self._on_stream_stopped
-            )
-            stream = ScreenCaptureKit.SCStream.alloc().initWithFilter_configuration_delegate_(
-                sc_filter, cfg, stream_delegate
-            )
-            delegate = _StereoAudioOutput.alloc().initWithCallback_(self._on_sample_buffer)
-
-            ok, err = stream.addStreamOutput_type_sampleHandlerQueue_error_(
-                delegate, ScreenCaptureKit.SCStreamOutputTypeAudio, None, None
-            )
-            if not ok:
-                raise RuntimeError(f"Failed to attach SCStream audio output: {err}")
-
-            start_fut: asyncio.Future[bool] = loop.create_future()
-
-            def on_started(error: Any) -> None:
-                if start_fut.done():
-                    return
-                if error is not None:
-                    loop.call_soon_threadsafe(
-                        start_fut.set_exception, RuntimeError(f"SCStream start error: {error}")
+                sc_filter = (
+                    ScreenCaptureKit.SCContentFilter.alloc().initWithDisplay_excludingWindows_(
+                        target_display, []
                     )
-                else:
-                    loop.call_soon_threadsafe(start_fut.set_result, True)
+                )
+                cfg = ScreenCaptureKit.SCStreamConfiguration.alloc().init()
+                cfg.setWidth_(2)
+                cfg.setHeight_(2)
+                cfg.setMinimumFrameInterval_(CoreMedia.CMTimeMake(1, 1))
+                cfg.setShowsCursor_(False)
+                if hasattr(cfg, "setCapturesAudio_"):
+                    cfg.setCapturesAudio_(True)
+                if hasattr(cfg, "setExcludesCurrentProcessAudio_"):
+                    cfg.setExcludesCurrentProcessAudio_(True)
+                if hasattr(cfg, "setSampleRate_"):
+                    cfg.setSampleRate_(self.sample_rate)
+                if hasattr(cfg, "setChannelCount_"):
+                    cfg.setChannelCount_(2)
 
-            stream.startCaptureWithCompletionHandler_(on_started)
+                stream_delegate = _StereoStreamDelegate.alloc().initWithOnStop_(
+                    self._on_stream_stopped
+                )
+                stream = ScreenCaptureKit.SCStream.alloc().initWithFilter_configuration_delegate_(
+                    sc_filter, cfg, stream_delegate
+                )
+                delegate = _StereoAudioOutput.alloc().initWithCallback_(self._on_sample_buffer)
 
-        await start_fut
+                ok, err = stream.addStreamOutput_type_sampleHandlerQueue_error_(
+                    delegate, ScreenCaptureKit.SCStreamOutputTypeAudio, None, None
+                )
+                if not ok:
+                    raise RuntimeError(f"Failed to attach SCStream audio output: {err}")
+
+                start_fut: asyncio.Future[bool] = loop.create_future()
+
+                def on_started(error: Any) -> None:
+                    if start_fut.done():
+                        return
+                    if error is not None:
+                        if _is_no_capture_source_error(error):
+                            loop.call_soon_threadsafe(
+                                start_fut.set_exception,
+                                RuntimeError(_NO_DISPLAY_MSG),
+                            )
+                        else:
+                            loop.call_soon_threadsafe(
+                                start_fut.set_exception,
+                                RuntimeError(f"SCStream start error: {error}"),
+                            )
+                    else:
+                        loop.call_soon_threadsafe(start_fut.set_result, True)
+
+                stream.startCaptureWithCompletionHandler_(on_started)
+
+            async with asyncio.timeout(5.0):
+                await start_fut
+        except Exception as exc:
+            self._retry_after_mono = time.monotonic() + 2.5
+            self.last_error = str(exc)
+            raise
 
         self._stream = stream
         self._delegate = delegate
         self._stream_delegate = stream_delegate
+        self._retry_after_mono = 0.0
+        self.last_error = None
         self.running = True
 
     async def stop(self) -> None:
+        self.clear_error()
         if not self.running or self._stream is None:
             self.running = False
+            self._stream = None
             return
 
         loop = asyncio.get_running_loop()
@@ -174,20 +247,25 @@ class MacStereoAudioCapture:
             if not stop_fut.done():
                 loop.call_soon_threadsafe(stop_fut.set_result, error)
 
-        with objc.autorelease_pool():
-            try:
-                self._stream.stopCaptureWithCompletionHandler_(on_stopped)
-            except Exception:
-                if not stop_fut.done():
-                    stop_fut.set_result(None)
+        self._stopping = True
+        try:
+            with objc.autorelease_pool():
+                try:
+                    self._stream.stopCaptureWithCompletionHandler_(on_stopped)
+                except Exception:
+                    if not stop_fut.done():
+                        stop_fut.set_result(None)
 
-        with contextlib.suppress(Exception):
-            await asyncio.wait_for(stop_fut, timeout=1.5)
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(stop_fut, timeout=1.5)
+        finally:
+            self._stopping = False
 
         self._stream = None
         self._delegate = None
         self._stream_delegate = None
         self.running = False
+        self.clear_error()
         with self._lock:
             self._ring_l.fill(0.0)
             self._ring_r.fill(0.0)

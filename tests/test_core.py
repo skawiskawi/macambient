@@ -446,6 +446,16 @@ def test_webui_ws_origin_check_and_workspace_config() -> None:
     assert is_allowed_ws_origin("http://localhost:8765", "127.0.0.1") is True
     assert is_allowed_ws_origin("https://evil.example.com", "127.0.0.1") is False
 
+    # LAN / same-origin support when bound to 0.0.0.0 while still blocking cross-site requests
+    assert is_allowed_ws_origin("http://192.168.1.21:8765", "0.0.0.0", "192.168.1.21:8765") is True
+    assert (
+        is_allowed_ws_origin("http://macbook.local:8765", "0.0.0.0", "macbook.local:8765")
+        is True
+    )
+    assert is_allowed_ws_origin("http://192.168.1.21:8765", "0.0.0.0") is True
+    assert is_allowed_ws_origin("https://evil.example.com", "0.0.0.0", "192.168.1.21:8765") is False
+    assert is_allowed_ws_origin("http://192.168.1.99:8765", "0.0.0.0", "192.168.1.21:8765") is False
+
     live_cfg_path = Path(__file__).resolve().parent.parent / "config.yaml"
     if live_cfg_path.exists():
         loaded = load_config(live_cfg_path)
@@ -1736,3 +1746,143 @@ async def test_activate_mode_auto_enables_lit_lights_and_closes_capture_on_bias(
     # Leaving ambient for bias closes screen capture cleanly
     await ctrl.set_mode("bias")
     assert closed_count == 1
+
+
+@pytest.mark.asyncio
+async def test_audio_stream_3815_does_not_stick_in_dashboard_error(tmp_path: Path) -> None:
+    from audio_capture import MacStereoAudioCapture
+
+    cap = MacStereoAudioCapture()
+    cap.running = True
+    # Transient SCStream -3815 (no capture source / display sleep) should not pin raw NSError
+    cap._on_stream_stopped(
+        'Error Domain=com.apple.ScreenCaptureKit.SCStreamErrorDomain Code=-3815 '
+        '"Nie można znaleźć ekranów ani okien do przechwycenia"'
+    )
+    assert cap.running is False
+    assert cap.last_error is None
+    assert cap.can_retry() is False
+
+    # Other stream errors are still recorded, and stop() clears them even when not running
+    cap._on_stream_stopped("Unexpected audio failure")
+    assert cap.last_error == "Audio stream stopped: Unexpected audio failure"
+    await cap.stop()
+    assert cap.last_error is None
+    assert cap.can_retry() is True
+
+    # Controller does not leak audio_capture.last_error outside music mode and clears on mode switch
+    cfg_path = tmp_path / "config.yaml"
+    cfg = AppConfig()
+    cfg.mode = "music"
+    cfg.autostart = False
+    atomic_save_config(cfg_path, cfg)
+
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    ctrl.audio_capture.last_error = (
+        "Audio capture paused: no active display available (retrying...)"
+    )
+    assert ctrl.get_snapshot()["error"] == ctrl.audio_capture.last_error
+
+    await ctrl.set_mode("scenes")
+    assert ctrl.audio_capture.last_error is None
+    assert ctrl.get_snapshot()["error"] is None
+
+
+@pytest.mark.asyncio
+async def test_webui_language_setting_and_i18n_script(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "config.yaml"
+    cfg = AppConfig()
+    atomic_save_config(cfg_path, cfg)
+
+    ctrl = AmbientController(cfg_path, token=secrets.token_hex(16))
+    assert ctrl.app_cfg.webui.language == "en"
+    assert ctrl.get_snapshot()["app_settings"]["webui_language"] == "en"
+
+    await ctrl.update_app_settings({"webui_language": "pl"})
+    assert ctrl.app_cfg.webui.language == "pl"
+    assert ctrl.get_snapshot()["app_settings"]["webui_language"] == "pl"
+    ctrl.save_config()
+    assert load_config(cfg_path).webui.language == "pl"
+
+    app = create_webui_app(ctrl)
+    route = next(r for r in app.routes if getattr(r, "path", None) == "/i18n.js")
+    resp = await route.endpoint()  # type: ignore[attr-defined]
+    assert resp.status_code == 200
+    body = resp.body.decode("utf-8")
+    assert "MacAmbientI18n" in body
+    assert "Ustawienia" in body
+
+
+@pytest.mark.asyncio
+async def test_spotify_api_hybrid_fallback_and_oauth(tmp_path: Path) -> None:
+    from cover_art import CoverArtService
+    from spotify_api import SpotifyWebAPIClient
+
+    sp = SpotifyWebAPIClient(
+        client_id="cid_1234567890",
+        client_secret="sec_abcdef",
+        refresh_token="rtok_xyz",
+    )
+    assert sp.configured is True
+    assert sp.connected is True
+    auth_url = sp.build_authorize_url("http://127.0.0.1:8765/api/spotify/callback", "st123")
+    assert "accounts.spotify.com/authorize" in auth_url
+    assert "state=st123" in auth_url
+
+    # Simulate Spotify Connect playing on a TV while local Mac Spotify/Music is idle
+    remote_cmds: list[tuple[str, float | None]] = []
+
+    async def fake_poll(force: bool = False) -> dict[str, Any] | None:
+        sp.playback = {
+            "track_id": "trk1",
+            "artist": "Daft Punk",
+            "track": "Around the World",
+            "album": "Homework",
+            "artwork_url": "",
+            "duration_sec": 429.0,
+            "is_playing": True,
+            "position_sec": 42.0,
+            "shuffle": True,
+            "repeat": "context",
+            "device": {"id": "tv1", "name": "Salon TV", "type": "TV", "volume_percent": 65},
+            "updated_ts": time.time(),
+        }
+        return sp.playback
+
+    async def fake_media_cmd(cmd: str, position_sec: float | None = None) -> bool:
+        remote_cmds.append((cmd, position_sec))
+        return True
+
+    sp.poll_playback = fake_poll  # type: ignore[method-assign]
+    sp.media_command = fake_media_cmd  # type: ignore[method-assign]
+
+    svc = CoverArtService(poll_interval_sec=0.0, spotify_api=sp)
+    svc._query_now_playing_sync = lambda: None  # type: ignore[method-assign]
+
+    await svc.poll_if_due(force=True)
+    assert svc.telemetry["source"] == "spotify_connect:Salon TV"
+    assert svc.telemetry["artist"] == "Daft Punk"
+    assert svc.telemetry["track"] == "Around the World"
+    assert svc.telemetry["is_playing"] is True
+
+    # Media commands route automatically to Spotify Web API when playing remotely
+    ok = await svc.media_command("next")
+    assert ok is True
+    assert remote_cmds == [("next", None)]
+
+    # When local Mac Spotify IS playing, local Mac takes priority
+    svc._query_now_playing_sync = lambda: (  # type: ignore[method-assign]
+        "spotify",
+        "Local Artist",
+        "Local Track",
+        "",
+        True,
+        10.0,
+        180.0,
+    )
+    await svc.poll_if_due(force=True)
+    assert svc.telemetry["source"] == "spotify"
+    assert svc.telemetry["track"] == "Local Track"
+
+
+

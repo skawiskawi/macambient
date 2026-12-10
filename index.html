@@ -1403,6 +1403,85 @@
   }
 
   /* COMPACT MUSIC SHOW LIGHTS SELECTOR (BELOW PLAYER, ABOVE ADVANCED) */
+  .spotify-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .spotify-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .spotify-bar-actions .btn.is-on {
+    border-color: rgba(29, 185, 84, 0.65);
+    background: rgba(29, 185, 84, 0.18);
+    color: #5ef294;
+  }
+  .spotify-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .spotify-vol-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+  .spotify-vol-wrap input[type="range"] {
+    width: 84px;
+  }
+  .spotify-device-sel {
+    max-width: 190px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .spotify-queue-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 8px;
+  }
+  .spotify-queue-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    min-width: 0;
+  }
+  .spotify-queue-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .spotify-queue-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .spotify-queue-artist {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .music-lights-picker-card {
     padding: 14px 18px;
     display: flex;
@@ -2382,7 +2461,7 @@
       <div class="avatar-glow">MA</div>
       <div class="profile-meta">
         <strong>MacAmbient</strong>
-        <span id="sidebarStatus" class="num">macOS · Home Assistant</span>
+        <span id="sidebarStatus" class="num">come stai</span>
       </div>
     </div>
   </aside>
@@ -2813,6 +2892,22 @@
           <span id="musicDurTxt" class="music-progress-time right">0:00</span>
         </div>
 
+        <div id="spotifyBar" class="spotify-bar hidden">
+          <div class="spotify-bar-actions">
+            <button id="spLikeBtn" type="button" class="btn btn-sm" onclick="spotifyAction('like')" title="Like track">♥ Like</button>
+            <button id="spShuffleBtn" type="button" class="btn btn-sm" onclick="spotifyAction('shuffle')" title="Shuffle">⇄ Shuffle</button>
+            <button id="spRepeatBtn" type="button" class="btn btn-sm" onclick="spotifyAction('repeat')" title="Repeat">↻ Off</button>
+          </div>
+          <div class="spotify-bar-right">
+            <label class="spotify-vol-wrap">
+              <span>Vol</span>
+              <input id="spVolRange" type="range" min="0" max="100" step="2" value="70" oninput="document.getElementById('spVolTxt').textContent=this.value+'%'" onchange="spotifyAction('volume', Number(this.value))">
+              <span id="spVolTxt" class="num">70%</span>
+            </label>
+            <select id="spDeviceSelect" class="select-input spotify-device-sel" onchange="spotifyAction('transfer_device', this.value)" aria-label="Spotify Connect device" data-no-i18n></select>
+          </div>
+        </div>
+
         <div class="music-dots-wrap" id="musicDotsWrap">
           <div class="music-dots-tray">
             <div id="musicLiveOrbs" class="music-live-orbs"></div>
@@ -2852,6 +2947,16 @@
           </div>
         </div>
         <div id="musicShowLightsChips" class="music-lights-chips"></div>
+      </div>
+
+      <div id="spotifyQueueCard" class="glass-card music-lights-picker-card hidden">
+        <div class="music-lights-picker-head">
+          <div class="music-lights-picker-title">
+            <strong>Up Next</strong>
+            <span id="spotifyDevicePill" class="pill ok num hidden">Spotify Connect</span>
+          </div>
+        </div>
+        <div id="spotifyQueueList" class="spotify-queue-list"></div>
       </div>
 
       <div class="music-player-bottom">
@@ -3605,6 +3710,34 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
+            <h3 class="deck-title">Spotify Web API</h3>
+          </div>
+          <span id="cfgSpotifyPill" class="pill warn num">NOT CONNECTED</span>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <div class="field-head"><span>Redirect URI (paste into Spotify Developer Dashboard)</span></div>
+          <div id="cfgSpotifyRedirectUri" class="code-snippet num" data-no-i18n>http://127.0.0.1:8765/api/spotify/callback</div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <div class="field-head"><span>Spotify Client ID</span></div>
+            <input id="cfg_sp_client_id" class="settings-text-input num" type="text" autocomplete="off" placeholder="Paste Client ID...">
+          </div>
+          <div class="field">
+            <div class="field-head"><span>Spotify Client Secret</span></div>
+            <input id="cfg_sp_client_secret" class="settings-text-input num" type="password" autocomplete="new-password" placeholder="Paste Client Secret...">
+          </div>
+        </div>
+        <div class="btn-cluster" style="margin-top:10px;">
+          <button type="button" class="btn btn-sm" onclick="saveSpotifyCredentials()">Save Credentials</button>
+          <button id="cfgSpotifyConnectBtn" type="button" class="btn btn-sm btn-cta" onclick="connectSpotifyOAuth()">Connect Spotify</button>
+          <button id="cfgSpotifyDisconnectBtn" type="button" class="btn btn-sm" onclick="disconnectSpotify()">Disconnect</button>
+        </div>
+      </div>
+
+      <div class="glass-card deck-card">
+        <div class="deck-header">
+          <div>
             <h3 class="deck-title">Behavior & Manual Override</h3>
           </div>
         </div>
@@ -3665,6 +3798,13 @@
           </div>
           <span class="pill num">Applies after restart</span>
         </div>
+        <div class="field" style="margin-bottom:14px">
+          <div class="field-head"><span>Language</span></div>
+          <select id="cfg_webui_language" class="select-input" onchange="onUiLanguageChange(this.value)" data-no-i18n>
+            <option value="en">English (Default)</option>
+            <option value="pl">Polski</option>
+          </select>
+        </div>
         <div class="grid-2">
           <div class="field">
             <div class="field-head"><span>Bind Host</span></div>
@@ -3682,8 +3822,7 @@
     </section>
 
     <footer class="footer-strip">
-      <span id="msg">Ready</span>
-      <span id="entities" class="num">light.desk_left · light.desk_right</span>
+      <span id="msg"></span>
     </footer>
   </main>
 </div>
@@ -4942,13 +5081,25 @@ function renderMusicState(s) {
     const useBtn = document.getElementById("useCoverPaletteBtn");
 
     if (srcEl) {
-      srcEl.textContent = ca.source === "spotify" ? "SPOTIFY" : ca.source === "apple_music" ? "APPLE MUSIC" : "NOW PLAYING";
+      const srcStr = String(ca.source || "");
+      if (srcStr.startsWith("spotify_connect:")) {
+        srcEl.textContent = "SPOTIFY CONNECT · " + srcStr.slice("spotify_connect:".length);
+      } else if (srcStr === "spotify") {
+        const spDev = s.spotify_api && s.spotify_api.device && s.spotify_api.device.name;
+        srcEl.textContent = spDev ? `SPOTIFY · ${spDev}` : "SPOTIFY";
+      } else if (srcStr === "apple_music") {
+        srcEl.textContent = "APPLE MUSIC";
+      } else {
+        srcEl.textContent = "NOW PLAYING";
+      }
     }
     if (titleEl) {
       titleEl.textContent = ca.track || "Nothing Playing";
     }
     if (artEl) {
-      artEl.textContent = ca.artist || (ca.track ? "macOS" : "Spotify / Apple Music");
+      const album = (s.spotify_api && s.spotify_api.connected && s.spotify_api.album) ? s.spotify_api.album : "";
+      if (ca.artist && album) artEl.textContent = `${ca.artist} · ${album}`;
+      else artEl.textContent = ca.artist || (ca.track ? "macOS" : "Spotify / Apple Music");
     }
     if (useBtn) {
       const isCoverPal = (ms.palette === "cover_art");
@@ -5006,6 +5157,7 @@ function renderMusicState(s) {
     updateMusicProgressSmooth();
   }
   renderMusicLiveOrbs(s);
+  renderSpotifyApiUI(s);
   renderMusicPalettesUI(s);
   renderMusicRulesUI(s);
   renderMusicSongProfilesUI(s);
@@ -5152,17 +5304,7 @@ function renderState(s) {
   }
   const sbStatus = document.getElementById("sidebarStatus");
   if (sbStatus) {
-    if (!liveBackendConnected) {
-      sbStatus.textContent = "Preview mode";
-    } else if (!s.ha_connected) {
-      sbStatus.textContent = "HA disconnected";
-    } else if (lSum.total > 0 && lSum.online === 0) {
-      sbStatus.textContent = `HA · all ${lSum.total} offline`;
-    } else if (lSum.offline > 0) {
-      sbStatus.textContent = `HA · ${lSum.on} ON · ${lSum.offline} offline`;
-    } else {
-      sbStatus.textContent = `HA · ${lSum.on}/${lSum.total} ON`;
-    }
+    sbStatus.textContent = "come stai";
   }
 
   const avgBri = Math.round(
@@ -5190,7 +5332,6 @@ function renderState(s) {
   }
 
   document.getElementById("biasActiveK").textContent = `${s.bias_active_kelvin}K`;
-  document.getElementById("entities").textContent = `${s.left.entity_id} · ${s.right.entity_id}`;
 
   const tb = document.getElementById("testBadge");
   if (s.test_mode) { tb.className = "pill ok"; tb.textContent = `Test: ${s.test_mode}`; }
@@ -5593,6 +5734,37 @@ function renderAppSettings(s) {
   const clrBtn = document.getElementById("cfgClearTokenBtn");
   if (clrBtn) clrBtn.disabled = !cfg.ha_token_configured;
 
+  const sp = s.spotify_api || {};
+  const spPill = document.getElementById("cfgSpotifyPill");
+  if (spPill) {
+    spPill.textContent = sp.connected ? "CONNECTED" : (sp.configured ? "READY TO CONNECT" : "NOT CONNECTED");
+    spPill.className = "pill num " + (sp.connected ? "ok" : (sp.configured ? "cyan" : "warn"));
+  }
+  const spRedir = document.getElementById("cfgSpotifyRedirectUri");
+  if (spRedir && cfg.spotify_redirect_uri) {
+    spRedir.textContent = cfg.spotify_redirect_uri;
+  }
+  const spCidInp = document.getElementById("cfg_sp_client_id");
+  if (spCidInp && document.activeElement !== spCidInp && sp.client_id_hint) {
+    spCidInp.placeholder = `Configured (${sp.client_id_hint}) — paste to replace`;
+  }
+  const spSecInp = document.getElementById("cfg_sp_client_secret");
+  if (spSecInp && document.activeElement !== spSecInp && sp.secret_configured) {
+    spSecInp.placeholder = "Configured (saved in .env) — paste to replace";
+  }
+  const spDiscBtn = document.getElementById("cfgSpotifyDisconnectBtn");
+  if (spDiscBtn) spDiscBtn.disabled = !sp.connected;
+
+  if (cfg.webui_language === "pl" || cfg.webui_language === "en") {
+    const langSel = document.getElementById("cfg_webui_language");
+    if (langSel && document.activeElement !== langSel && langSel.value !== cfg.webui_language) {
+      langSel.value = cfg.webui_language;
+    }
+    if (window.MacAmbientI18n && window.MacAmbientI18n.getLang() !== cfg.webui_language) {
+      window.MacAmbientI18n.setLang(cfg.webui_language);
+    }
+  }
+
   if (appSettingsSynced) return;
   const setVal = (id, v) => {
     const el = document.getElementById(id);
@@ -5635,6 +5807,173 @@ function renderAppSettings(s) {
   appSettingsSynced = true;
 }
 
+function onUiLanguageChange(lang) {
+  const clean = lang === "pl" ? "pl" : "en";
+  if (window.MacAmbientI18n) {
+    window.MacAmbientI18n.setLang(clean);
+  }
+  sendCommand({ action: "update_app_settings", patch: { webui_language: clean } });
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = clean === "pl" ? "Zmieniono język na Polski" : "Language set to English";
+    setTimeout(() => { msg.textContent = ""; }, 2200);
+  }
+}
+
+function saveSpotifyCredentials() {
+  const cidEl = document.getElementById("cfg_sp_client_id");
+  const secEl = document.getElementById("cfg_sp_client_secret");
+  const cid = (cidEl?.value || "").trim();
+  const sec = (secEl?.value || "").trim();
+  const patch = {};
+  if (cid) patch.spotify_client_id = cid;
+  if (sec) patch.spotify_client_secret = sec;
+  if (!Object.keys(patch).length) return;
+  sendCommand({ action: "update_app_settings", patch });
+  if (cidEl) cidEl.value = "";
+  if (secEl) secEl.value = "";
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = "Saved Spotify credentials to .env";
+    setTimeout(() => { msg.textContent = ""; }, 2600);
+  }
+}
+
+function connectSpotifyOAuth() {
+  const cidEl = document.getElementById("cfg_sp_client_id");
+  const secEl = document.getElementById("cfg_sp_client_secret");
+  if ((cidEl?.value || "").trim() || (secEl?.value || "").trim()) {
+    saveSpotifyCredentials();
+    setTimeout(() => { window.location.href = "/api/spotify/login"; }, 350);
+  } else {
+    window.location.href = "/api/spotify/login";
+  }
+}
+
+function disconnectSpotify() {
+  sendCommand({ action: "spotify_control", cmd: "disconnect" });
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = "Disconnected Spotify Web API";
+    setTimeout(() => { msg.textContent = ""; }, 2400);
+  }
+}
+
+function spotifyAction(cmd, value) {
+  sendCommand({ action: "spotify_control", cmd, value: value === undefined ? null : value });
+}
+
+let lastSpDevicesSig = "";
+let lastSpQueueSig = "";
+function renderSpotifyApiUI(s) {
+  const sp = s.spotify_api || {};
+  const bar = document.getElementById("spotifyBar");
+  const qCard = document.getElementById("spotifyQueueCard");
+  if (!bar) return;
+  if (!sp.connected) {
+    bar.classList.add("hidden");
+    if (qCard) qCard.classList.add("hidden");
+    return;
+  }
+  bar.classList.remove("hidden");
+
+  const likeBtn = document.getElementById("spLikeBtn");
+  if (likeBtn) {
+    const liked = Boolean(sp.is_liked);
+    likeBtn.classList.toggle("is-on", liked);
+    likeBtn.textContent = liked ? "♥ Liked" : "♡ Like";
+    likeBtn.disabled = !sp.track_id;
+  }
+  const shufBtn = document.getElementById("spShuffleBtn");
+  if (shufBtn) {
+    shufBtn.classList.toggle("is-on", Boolean(sp.shuffle));
+  }
+  const repBtn = document.getElementById("spRepeatBtn");
+  if (repBtn) {
+    const rep = sp.repeat || "off";
+    repBtn.classList.toggle("is-on", rep !== "off");
+    repBtn.textContent = rep === "track" ? "↻ One" : (rep === "context" ? "↻ All" : "↻ Off");
+  }
+  const volRange = document.getElementById("spVolRange");
+  const volTxt = document.getElementById("spVolTxt");
+  if (volRange && volTxt && typeof sp.volume_percent === "number" && document.activeElement !== volRange) {
+    volRange.value = String(sp.volume_percent);
+    volTxt.textContent = `${sp.volume_percent}%`;
+  }
+
+  const devSel = document.getElementById("spDeviceSelect");
+  const devs = Array.isArray(sp.devices) ? sp.devices : [];
+  if (devSel) {
+    const activeId = (sp.device && sp.device.id) || (devs.find((d) => d.is_active) || {}).id || "";
+    const sig = JSON.stringify(devs.map((d) => [d.id, d.name, d.is_active])) + "|" + activeId;
+    if (sig !== lastSpDevicesSig) {
+      lastSpDevicesSig = sig;
+      if (!devs.length) {
+        devSel.innerHTML = `<option value="">No active devices</option>`;
+        devSel.disabled = true;
+      } else {
+        devSel.disabled = false;
+        devSel.innerHTML = devs.map((d) =>
+          `<option value="${escapeHtml(d.id)}" ${d.id === activeId ? "selected" : ""}>${escapeHtml(d.name)}</option>`
+        ).join("");
+      }
+    }
+  }
+
+  if (qCard) {
+    const queue = Array.isArray(sp.queue) ? sp.queue : [];
+    const devPill = document.getElementById("spotifyDevicePill");
+    if (devPill) {
+      if (sp.device && sp.device.name) {
+        devPill.textContent = sp.device.name;
+        devPill.classList.remove("hidden");
+      } else {
+        devPill.classList.add("hidden");
+      }
+    }
+    if (!queue.length) {
+      qCard.classList.add("hidden");
+    } else {
+      qCard.classList.remove("hidden");
+      const qSig = JSON.stringify(queue.map((q) => [q.artist, q.track, q.duration_sec]));
+      if (qSig !== lastSpQueueSig) {
+        lastSpQueueSig = qSig;
+        const qList = document.getElementById("spotifyQueueList");
+        if (qList) {
+          qList.innerHTML = queue.slice(0, 4).map((q) => `
+            <div class="spotify-queue-item">
+              <div class="spotify-queue-meta">
+                <span class="spotify-queue-title">${escapeHtml(q.track || "")}</span>
+                <span class="spotify-queue-artist">${escapeHtml(q.artist || "")}</span>
+              </div>
+              <span class="music-progress-time">${fmtMediaTime(q.duration_sec || 0)}</span>
+            </div>
+          `).join("");
+        }
+      }
+    }
+  }
+}
+
+(function checkSpotifyCallbackQuery() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const spRes = params.get("spotify");
+    if (spRes === "connected" || spRes === "error") {
+      const msg = document.getElementById("msg");
+      if (msg) {
+        msg.textContent = spRes === "connected"
+          ? "Spotify Web API connected!"
+          : "Spotify authorization failed — verify Client ID, Secret & Redirect URI";
+        setTimeout(() => { msg.textContent = ""; }, 4500);
+      }
+      params.delete("spotify");
+      const cleanUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+      window.history.replaceState({}, "", cleanUrl);
+    }
+  } catch (_) {}
+})();
+
 function saveHomeAssistantSettings(reconnect) {
   const url = (document.getElementById("cfg_ha_url")?.value || "").trim();
   const tokEl = document.getElementById("cfg_ha_token");
@@ -5654,7 +5993,7 @@ function saveHomeAssistantSettings(reconnect) {
   const msg = document.getElementById("msg");
   if (msg) {
     msg.textContent = reconnect ? "Saved Home Assistant settings — reconnecting..." : "Saved Home Assistant settings";
-    setTimeout(() => { msg.textContent = "Ready"; }, 2800);
+    setTimeout(() => { msg.textContent = ""; }, 2800);
   }
 }
 
@@ -5666,7 +6005,7 @@ function clearHaTokenSetting() {
   const msg = document.getElementById("msg");
   if (msg) {
     msg.textContent = "Home Assistant token cleared from .env";
-    setTimeout(() => { msg.textContent = "Ready"; }, 2600);
+    setTimeout(() => { msg.textContent = ""; }, 2600);
   }
 }
 
@@ -5682,22 +6021,25 @@ function saveGeneralAppSettings() {
     night_cap_end_hour: parseInt(document.getElementById("cfg_nc_end")?.value || "6", 10),
     night_cap_max_brightness: parseInt(document.getElementById("cfg_nc_bri")?.value || "120", 10),
     webui_host: (document.getElementById("cfg_webui_host")?.value || "127.0.0.1").trim(),
-    webui_port: parseInt(document.getElementById("cfg_webui_port")?.value || "8765", 10)
+    webui_port: parseInt(document.getElementById("cfg_webui_port")?.value || "8765", 10),
+    webui_language: document.getElementById("cfg_webui_language")?.value === "pl" ? "pl" : "en"
   };
   sendCommand({ action: "update_app_settings", patch });
   appSettingsSynced = false;
   const msg = document.getElementById("msg");
   if (msg) {
     msg.textContent = "Preferences saved";
-    setTimeout(() => { msg.textContent = "Ready"; }, 2500);
+    setTimeout(() => { msg.textContent = ""; }, 2500);
   }
 }
 
 function saveConfig() {
   sendCommand({ action: "save" });
   const msg = document.getElementById("msg");
-  msg.textContent = "Saved to config.yaml";
-  setTimeout(() => { msg.textContent = "Ready"; }, 2500);
+  if (msg) {
+    msg.textContent = "Saved to config.yaml";
+    setTimeout(() => { msg.textContent = ""; }, 2500);
+  }
 }
 
 /* LOCAL UI PERSISTENCE */
@@ -5968,7 +6310,7 @@ function importSelectedHaLights() {
   const msg = document.getElementById("msg");
   if (msg) {
     msg.textContent = `Imported ${payload.length} ${payload.length === 1 ? "light" : "lights"} from Home Assistant`;
-    setTimeout(() => { msg.textContent = "Ready"; }, 2600);
+    setTimeout(() => { msg.textContent = ""; }, 2600);
   }
   setTimeout(() => { if (haImportOpen) loadHaLightsForImport(); }, 450);
 }
@@ -5985,7 +6327,7 @@ function requestDeleteLight(lightId, btn) {
     const msg = document.getElementById("msg");
     if (msg) {
       msg.textContent = "Light removed";
-      setTimeout(() => { msg.textContent = "Ready"; }, 2400);
+      setTimeout(() => { msg.textContent = ""; }, 2400);
     }
     setTimeout(() => { if (haImportOpen) loadHaLightsForImport(); }, 450);
     return;
@@ -8296,5 +8638,6 @@ function renderZoneCanvas() {
 }
 
 </script>
+<script src="/i18n.js"></script>
 </body>
 </html>

@@ -56,6 +56,7 @@ from models import (
 from music_engine import PALETTE_CATALOG, TRIGGER_SOURCES, MusicSyncEngine
 from scenes_engine import SceneEngine
 from spatial_mapper import apply_spatial_layout, pick_primary_monitor_pair
+from spotify_api import SpotifyWebAPIClient
 from udp_transport import UdpLightTransport
 from webui import create_webui_app
 
@@ -84,39 +85,41 @@ TEST_PATTERNS: dict[str, tuple[tuple[int, int, int], int]] = {
 }
 
 
-def load_ha_token(env_path: Path = ENV_PATH) -> str:
-    """Loads HA_TOKEN from the .env file or environment variables."""
+def load_env_var(key: str, env_path: Path = ENV_PATH) -> str:
+    """Loads a variable from the .env file or process environment."""
     if env_path.exists():
         values = dotenv_values(env_path)
-        for key, val in values.items():
+        for k, val in values.items():
             if val is not None:
-                os.environ.setdefault(key, val)
-        file_token = values.get("HA_TOKEN")
-        if file_token:
-            return str(file_token)
-    return str(os.environ.get("HA_TOKEN") or "")
+                os.environ.setdefault(k, val)
+        file_val = values.get(key)
+        if file_val:
+            return str(file_val)
+    return str(os.environ.get(key) or "")
 
 
-def save_ha_token(token: str, env_path: Path = ENV_PATH) -> None:
-    """Atomically persists HA_TOKEN to .env with 0600 permissions, preserving other keys."""
-    clean = token.strip().replace("\r", "").replace("\n", "")
+def save_env_var(key: str, value: str, env_path: Path = ENV_PATH) -> None:
+    """Atomically persists a key=value entry to .env with 0600 permissions."""
+    clean = value.strip().replace("\r", "").replace("\n", "")
     lines: list[str] = []
     if env_path.exists():
         lines = env_path.read_text(encoding="utf-8").splitlines()
 
+    prefix = f"{key}="
+    export_prefix = f"export {key}="
     new_lines: list[str] = []
     replaced = False
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("HA_TOKEN=") or stripped.startswith("export HA_TOKEN="):
+        if stripped.startswith(prefix) or stripped.startswith(export_prefix):
             if clean and not replaced:
-                new_lines.append(f"HA_TOKEN={clean}")
+                new_lines.append(f"{key}={clean}")
                 replaced = True
             continue
         new_lines.append(line)
 
     if clean and not replaced:
-        new_lines.append(f"HA_TOKEN={clean}")
+        new_lines.append(f"{key}={clean}")
 
     content = ("\n".join(new_lines) + "\n") if new_lines else ""
     tmp_path = env_path.with_name(f".env.{secrets.token_hex(4)}.tmp")
@@ -128,9 +131,19 @@ def save_ha_token(token: str, env_path: Path = ENV_PATH) -> None:
         os.chmod(env_path, 0o600)
 
     if clean:
-        os.environ["HA_TOKEN"] = clean
+        os.environ[key] = clean
     else:
-        os.environ.pop("HA_TOKEN", None)
+        os.environ.pop(key, None)
+
+
+def load_ha_token(env_path: Path = ENV_PATH) -> str:
+    """Loads HA_TOKEN from the .env file or environment variables."""
+    return load_env_var("HA_TOKEN", env_path=env_path)
+
+
+def save_ha_token(token: str, env_path: Path = ENV_PATH) -> None:
+    """Atomically persists HA_TOKEN to .env with 0600 permissions, preserving other keys."""
+    save_env_var("HA_TOKEN", token, env_path=env_path)
 
 
 def build_dual_dot_nsimage(
@@ -207,7 +220,16 @@ class AmbientController:
         self.accent_settings = AccentSettings.from_config(self.app_cfg.accent)
         self.accent_engine = AccentEngine(self.accent_settings)
         self.scene_engine = SceneEngine(self.app_cfg.scenes, self.app_cfg.color)
-        self.cover_art = CoverArtService(poll_interval_sec=2.0)
+        self._spotify_oauth_states: dict[str, float] = {}
+        self.spotify_api = SpotifyWebAPIClient(
+            client_id=load_env_var("SPOTIFY_CLIENT_ID", self.env_path),
+            client_secret=load_env_var("SPOTIFY_CLIENT_SECRET", self.env_path),
+            refresh_token=load_env_var("SPOTIFY_REFRESH_TOKEN", self.env_path),
+            on_refresh_token=lambda tok: save_env_var(
+                "SPOTIFY_REFRESH_TOKEN", tok, self.env_path
+            ),
+        )
+        self.cover_art = CoverArtService(poll_interval_sec=2.0, spotify_api=self.spotify_api)
         self.alert_overlay = AlertOverlay()
         self.pomodoro = PomodoroManager()
 
@@ -548,9 +570,9 @@ class AmbientController:
             return
         self.system_sleeping = sleeping
         if sleeping:
-            if self.audio_capture.running:
-                await self.audio_capture.stop()
+            await self.audio_capture.stop()
             await self.capture.close()
+            self.last_error = None
             if self.enabled:
                 async with self._light_io_lock:
                     await self._restore_if_needed()
@@ -649,9 +671,9 @@ class AmbientController:
             self.scene_engine.reset()
             self._invalidate_all_outputs()
         else:
-            if self.audio_capture.running:
-                await self.audio_capture.stop()
+            await self.audio_capture.stop()
             await self.capture.close()
+            self.last_error = None
             async with self._light_io_lock:
                 await self._restore_if_needed()
                 for lt in self.app_cfg.lights:
@@ -677,8 +699,9 @@ class AmbientController:
         if self.mode == mode:
             return
         prev_mode = self.mode
-        if prev_mode == "music" and mode != "music" and self.audio_capture.running:
+        if prev_mode == "music" and mode != "music":
             await self.audio_capture.stop()
+        self.last_error = None
         if prev_mode in ("ambient", "accent") and mode not in ("ambient", "accent"):
             await self.capture.close()
         self.test_mode = None
@@ -701,8 +724,7 @@ class AmbientController:
 
     async def set_test_mode(self, name: str | None) -> None:
         if name in TEST_PATTERNS:
-            if self.audio_capture.running:
-                await self.audio_capture.stop()
+            await self.audio_capture.stop()
             self.test_mode = name
             self._last_test_sig = None
         else:
@@ -1665,6 +1687,29 @@ class AmbientController:
             if clean_port != ui_cfg.port:
                 ui_cfg.port = clean_port
                 restart_required = True
+        if "webui_language" in patch and isinstance(patch["webui_language"], str):
+            clean_lang = patch["webui_language"].strip().lower()
+            if clean_lang in ("en", "pl"):
+                ui_cfg.language = "pl" if clean_lang == "pl" else "en"
+
+        if "spotify_client_id" in patch and isinstance(patch["spotify_client_id"], str):
+            clean_cid = patch["spotify_client_id"].strip()
+            if clean_cid:
+                save_env_var("SPOTIFY_CLIENT_ID", clean_cid, self.env_path)
+                self.spotify_api.update_credentials(client_id=clean_cid)
+        if "spotify_client_secret" in patch and isinstance(patch["spotify_client_secret"], str):
+            clean_sec = patch["spotify_client_secret"].strip()
+            if clean_sec:
+                save_env_var("SPOTIFY_CLIENT_SECRET", clean_sec, self.env_path)
+                self.spotify_api.update_credentials(client_secret=clean_sec)
+        if patch.get("spotify_disconnect"):
+            save_env_var("SPOTIFY_REFRESH_TOKEN", "", self.env_path)
+            self.spotify_api.disconnect()
+        if patch.get("spotify_clear_credentials"):
+            save_env_var("SPOTIFY_CLIENT_ID", "", self.env_path)
+            save_env_var("SPOTIFY_CLIENT_SECRET", "", self.env_path)
+            save_env_var("SPOTIFY_REFRESH_TOKEN", "", self.env_path)
+            self.spotify_api.update_credentials(client_id="", client_secret="", refresh_token="")
 
         if (
             new_url is not None
@@ -1688,6 +1733,62 @@ class AmbientController:
             "restart_required": restart_required,
             "ha_token_configured": bool(self.ha.token),
         }
+
+    def spotify_redirect_uri(self) -> str:
+        return f"http://127.0.0.1:{int(self.app_cfg.webui.port)}/api/spotify/callback"
+
+    def spotify_begin_oauth(self) -> str:
+        if not self.spotify_api.configured:
+            raise ValueError("Spotify Client ID and Client Secret are required first.")
+        now = time.monotonic()
+        self._spotify_oauth_states = {
+            st: ts for st, ts in self._spotify_oauth_states.items() if (now - ts) < 600.0
+        }
+        state = secrets.token_urlsafe(24)
+        self._spotify_oauth_states[state] = now
+        return self.spotify_api.build_authorize_url(self.spotify_redirect_uri(), state)
+
+    async def spotify_finish_oauth(self, code: str, state: str) -> None:
+        ts = self._spotify_oauth_states.pop(state, None)
+        if ts is None or (time.monotonic() - ts) > 600.0:
+            raise ValueError("Invalid or expired Spotify OAuth state.")
+        await self.spotify_api.exchange_code(code, self.spotify_redirect_uri())
+        await self.cover_art.poll_if_due(force=True)
+
+    async def spotify_control(self, action: str, value: Any = None) -> bool:
+        if action == "disconnect":
+            save_env_var("SPOTIFY_REFRESH_TOKEN", "", self.env_path)
+            self.spotify_api.disconnect()
+            return True
+        if not self.spotify_api.connected:
+            return False
+        if action == "volume" and value is not None:
+            return await self.spotify_api.set_volume(int(value))
+        if action == "shuffle":
+            cur = bool((self.spotify_api.playback or {}).get("shuffle", False))
+            target = (not cur) if value is None else bool(value)
+            return await self.spotify_api.set_shuffle(target)
+        if action == "repeat":
+            modes = ("off", "context", "track")
+            cur_mode = str((self.spotify_api.playback or {}).get("repeat") or "off")
+            next_mode = (
+                str(value)
+                if isinstance(value, str) and value in modes
+                else modes[(modes.index(cur_mode) + 1) % len(modes) if cur_mode in modes else 0]
+            )
+            return await self.spotify_api.set_repeat(next_mode)
+        if action == "like":
+            tid = str((self.spotify_api.playback or {}).get("track_id") or "")
+            if not tid:
+                return False
+            target_like = (not bool(self.spotify_api.is_liked)) if value is None else bool(value)
+            return await self.spotify_api.set_liked(tid, target_like)
+        if action == "transfer_device" and isinstance(value, str) and value:
+            ok = await self.spotify_api.transfer_playback(value)
+            if ok:
+                await self.cover_art.poll_if_due(force=True)
+            return ok
+        return False
 
     def update_settings(self, settings: dict[str, Any]) -> None:
         if "fps" in settings:
@@ -2084,8 +2185,22 @@ class AmbientController:
                 "night_cap_max_brightness": int(self.app_cfg.color.night_cap.max_brightness),
                 "webui_host": self.app_cfg.webui.host,
                 "webui_port": int(self.app_cfg.webui.port),
+                "webui_language": str(self.app_cfg.webui.language or "en"),
+                "spotify_redirect_uri": self.spotify_redirect_uri(),
             },
-            "error": self.last_error or self.audio_capture.last_error or self.ha.last_error,
+            "spotify_api": self.spotify_api.status(),
+            "error": (
+                self.last_error
+                or (
+                    self.audio_capture.last_error
+                    if (
+                        self.mode == "music"
+                        and bool(self.music_cfg.get("capture_system_audio", True))
+                    )
+                    else None
+                )
+                or self.ha.last_error
+            ),
         }
 
     def _compute_bias_for_light(self, light: LightFixtureConfig) -> tuple[ZoneState, int]:
@@ -2230,8 +2345,9 @@ class AmbientController:
     async def _run_music_step(self, send_to_lights: bool = True) -> None:
         want_audio = bool(self.music_cfg.get("capture_system_audio", True))
         if want_audio and not self.audio_capture.running:
-            await self.audio_capture.start()
-        elif not want_audio and self.audio_capture.running:
+            if self.audio_capture.can_retry():
+                await self.audio_capture.start()
+        elif not want_audio and (self.audio_capture.running or self.audio_capture.last_error):
             await self.audio_capture.stop()
 
         pal = await self.cover_art.poll_if_due(force=False)
@@ -2485,7 +2601,7 @@ class AmbientController:
                 await asyncio.sleep(sleep_time)
                 continue
 
-            if self.audio_capture.running:
+            if self.audio_capture.running or self.audio_capture.last_error:
                 await self.audio_capture.stop()
 
             if not self.enabled or self.system_sleeping or not can_output:
@@ -2814,15 +2930,17 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
     def set_preset(self, name: str) -> None:
         self.ctrl.request_preset(name)
 
+    def _webui_base_url(self) -> str:
+        host = str(self.ctrl.app_cfg.webui.host or "127.0.0.1").strip()
+        if host in ("0.0.0.0", "::", ""):
+            host = "127.0.0.1"
+        return f"http://{host}:{self.ctrl.app_cfg.webui.port}"
+
     def open_webui(self, _sender: Any) -> None:
-        webbrowser.open(
-            f"http://{self.ctrl.app_cfg.webui.host}:{self.ctrl.app_cfg.webui.port}"
-        )
+        webbrowser.open(self._webui_base_url())
 
     def open_mini(self, _sender: Any) -> None:
-        webbrowser.open(
-            f"http://{self.ctrl.app_cfg.webui.host}:{self.ctrl.app_cfg.webui.port}/mini"
-        )
+        webbrowser.open(f"{self._webui_base_url()}/mini")
 
     def on_quit(self, _sender: Any) -> None:
         self.hotkey_monitor.stop()
