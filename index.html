@@ -103,23 +103,22 @@
 
   .mesh-orb {
     position: absolute;
-    border-radius: 50%;
-    opacity: 0.44;
+    opacity: 0.48;
     pointer-events: none;
-    transition: background 520ms ease;
+    transition: opacity 420ms ease;
   }
 
   .mesh-orb.left {
-    width: 48vw; height: 48vw; top: -16vw; left: -12vw;
-    background: radial-gradient(circle, rgba(24, 212, 255, 0.72) 0%, rgba(24, 212, 255, 0.18) 42%, transparent 70%);
+    width: 64vw; height: 64vw; top: -22vw; left: -18vw;
+    background: radial-gradient(circle, var(--orb-color, rgba(24, 212, 255, 0.70)) 0%, transparent 66%);
   }
   .mesh-orb.right {
-    width: 52vw; height: 52vw; bottom: -18vw; right: -12vw;
-    background: radial-gradient(circle, rgba(209, 75, 255, 0.72) 0%, rgba(209, 75, 255, 0.18) 42%, transparent 70%);
+    width: 68vw; height: 68vw; bottom: -24vw; right: -18vw;
+    background: radial-gradient(circle, var(--orb-color, rgba(209, 75, 255, 0.70)) 0%, transparent 66%);
   }
   .mesh-orb.mid {
-    width: 38vw; height: 38vw; top: 30%; left: 38%;
-    background: radial-gradient(circle, rgba(91, 82, 255, 0.48) 0%, transparent 68%);
+    width: 48vw; height: 48vw; top: 24%; left: 32%;
+    background: radial-gradient(circle, rgba(91, 82, 255, 0.45) 0%, transparent 66%);
   }
 
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -5679,8 +5678,8 @@ function renderState(s) {
     ? "Offline in HA"
     : rOn ? `RGB(${rr}, ${rg}, ${rb}) · ${s.right.brightness}` : (s.right.enabled ? "OFF" : "Disabled");
 
-  if (lOn) document.getElementById("orbLeft").style.background = `rgb(${lr},${lg},${lb})`;
-  if (rOn) document.getElementById("orbRight").style.background = `rgb(${rr},${rg},${rb})`;
+  if (lOn) document.getElementById("orbLeft").style.setProperty("--orb-color", `rgba(${lr},${lg},${lb},0.68)`);
+  if (rOn) document.getElementById("orbRight").style.setProperty("--orb-color", `rgba(${rr},${rg},${rb},0.68)`);
 
   if (s.mode === "music" && s.music_telemetry) {
     document.getElementById("calloutValue").textContent = `Kick ${s.music_telemetry.kick_pct}% · Mid ${s.music_telemetry.vocals_pct}%`;
