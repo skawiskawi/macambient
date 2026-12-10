@@ -2386,17 +2386,24 @@
 
   @media (max-width: 920px) {
     html, body {
-      overflow-x: hidden;
+      overflow-x: clip;
+      max-width: 100%;
     }
     body {
       padding: 0;
       -webkit-tap-highlight-color: transparent;
     }
     .app-frame {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      width: 100%;
+      max-width: 100vw;
       border-radius: 0;
       border: none;
       min-height: 100dvh;
+      z-index: auto;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      overflow: visible;
     }
     .sidebar {
       position: fixed;
@@ -2448,8 +2455,35 @@
     }
 
     .workspace {
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: clip;
       padding: calc(14px + env(safe-area-inset-top)) 14px calc(94px + env(safe-area-inset-bottom));
       gap: 14px;
+    }
+    .page-view,
+    .glass-card,
+    .deck-card,
+    .lights-hub-grid,
+    .light-ctrl-card,
+    .light-ctrl-sliders,
+    .field,
+    .field-head {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .light-ctrl-card,
+    .glass-card,
+    .deck-card {
+      overflow: hidden;
+    }
+    input[type="range"] {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      display: block;
+      margin: 0;
+      box-sizing: border-box;
     }
 
     .mobile-menu-btn {
@@ -2570,7 +2604,12 @@
       touch-action: manipulation;
     }
     input[type="range"] {
-      height: 28px;
+      height: 6px;
+      margin: 8px 0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      width: 22px;
+      height: 22px;
     }
     .music-player-card {
       padding: 16px 14px 18px;
