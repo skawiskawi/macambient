@@ -104,19 +104,22 @@
   .mesh-orb {
     position: absolute;
     border-radius: 50%;
-    filter: blur(110px);
-    opacity: 0.46;
+    opacity: 0.44;
+    pointer-events: none;
     transition: background 520ms ease;
-    animation: orbDrift 18s ease-in-out infinite alternate;
   }
 
-  .mesh-orb.left { width: 40vw; height: 40vw; top: -12vw; left: -8vw; background: #18D4FF; }
-  .mesh-orb.right { width: 44vw; height: 44vw; bottom: -14vw; right: -8vw; background: #D14BFF; animation-delay: -6s; }
-  .mesh-orb.mid { width: 32vw; height: 32vw; top: 34%; left: 42%; background: #5B52FF; opacity: 0.26; animation-delay: -11s; }
-
-  @keyframes orbDrift {
-    0% { transform: translate3d(0, 0, 0) scale(1); }
-    100% { transform: translate3d(28px, -22px, 0) scale(1.08); }
+  .mesh-orb.left {
+    width: 48vw; height: 48vw; top: -16vw; left: -12vw;
+    background: radial-gradient(circle, rgba(24, 212, 255, 0.72) 0%, rgba(24, 212, 255, 0.18) 42%, transparent 70%);
+  }
+  .mesh-orb.right {
+    width: 52vw; height: 52vw; bottom: -18vw; right: -12vw;
+    background: radial-gradient(circle, rgba(209, 75, 255, 0.72) 0%, rgba(209, 75, 255, 0.18) 42%, transparent 70%);
+  }
+  .mesh-orb.mid {
+    width: 38vw; height: 38vw; top: 30%; left: 38%;
+    background: radial-gradient(circle, rgba(91, 82, 255, 0.48) 0%, transparent 68%);
   }
 
   .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -130,8 +133,6 @@
     display: grid;
     grid-template-columns: 252px minmax(0, 1fr);
     background: var(--shell-bg);
-    backdrop-filter: blur(36px) saturate(190%);
-    -webkit-backdrop-filter: blur(36px) saturate(190%);
     border: 1px solid rgba(255, 255, 255, 0.20);
     border-radius: var(--radius-shell);
     box-shadow:
@@ -144,8 +145,8 @@
   /* SIDEBAR */
   .sidebar {
     background: var(--sidebar-bg);
-    backdrop-filter: blur(24px) saturate(160%);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(145%);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
     border-right: 1px solid rgba(255, 255, 255, 0.11);
     padding: 22px 16px;
     display: flex;
@@ -536,9 +537,7 @@
     padding: 0 14px;
     border-radius: var(--radius-md);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.07);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.08);
     color: var(--text);
     font-family: var(--font-sans);
     font-size: 12.5px;
@@ -593,11 +592,12 @@
 
   .glass-card {
     background: var(--card-bg);
-    backdrop-filter: blur(24px) saturate(175%);
-    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     box-shadow: var(--glass-shadow);
+    contain: layout style;
     transition: border-color var(--transition), background var(--transition), box-shadow var(--transition), transform var(--transition);
   }
 
@@ -787,8 +787,6 @@
     padding: 15px 17px;
     border-radius: 14px;
     background: rgba(255, 255, 255, 0.045);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--border);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     display: flex;
@@ -1166,10 +1164,9 @@
   }
   .music-player-glow {
     position: absolute;
-    inset: -25%;
+    inset: -10%;
     pointer-events: none;
-    opacity: 0.42;
-    filter: blur(85px);
+    opacity: 0.34;
     transition: background 420ms ease;
     z-index: 0;
   }
@@ -4227,6 +4224,8 @@ let musicShowChipsKey = null;
 let musicEntryNeedsDefault = false;
 let musicDotLeaveTimers = {};
 let lastCoverSrcKey = "";
+let lastCoverSwatchesKey = "";
+let lastCoverGlowKey = "";
 let musicAdvancedOpen = Boolean(lsGet("musicAdvancedOpen", false));
 let musicPalettesBuiltKey = "";
 let musicRulesBuiltKey = "";
@@ -4382,7 +4381,10 @@ function navigate(page, pushHash = true) {
       sendCommand({ action: "refresh_cover_art" });
     }
   }
-  if (lastState) updateSyncPausedBanner(lastState);
+  if (lastState) {
+    renderState(lastState);
+    updateSyncPausedBanner(lastState);
+  }
   for (const [mId, pages] of [
     ["mobnav-lights", ["lights", "room", "calibration"]],
     ["mobnav-ambient", ["dashboard", "ambient", "bias", "accent", "scenes", "zones"]],
@@ -4742,11 +4744,10 @@ function startDemoLoop() {
    60 FPS CANVAS RENDERING (SUBPIXEL SCROLL + LERP)
    ========================================================= */
 function prepCanvas(canvas) {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width < 10 || rect.height < 10) return null;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (w < 10 || h < 10) return null;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.floor(rect.width);
-  const h = Math.floor(rect.height);
   if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
     canvas.width = w * dpr;
     canvas.height = h * dpr;
@@ -4968,6 +4969,10 @@ function tickAnimation(ts) {
       : anim.targetFft.section === "silence" ? 0.55 : 1.0;
     anim.vizPhase += dt * (2.2 + (anim.smoothFft.kick / 100) * 4.8) * secSpeed;
 
+    updateMusicProgressSmooth();
+    drawMusicEdgeVisualizer(dt);
+    animateMusicLiveOrbs(dt);
+
     const kb = document.getElementById("mKickBar");
     const vb = document.getElementById("mVocalsBar");
     const hb = document.getElementById("mHihatBar");
@@ -4978,10 +4983,6 @@ function tickAnimation(ts) {
     if (hb) hb.style.width = `${Math.max(0, Math.min(100, anim.smoothFft.hihat)).toFixed(1)}%`;
     if (sl) sl.style.width = `${Math.max(0, Math.min(100, anim.smoothFft.stL)).toFixed(1)}%`;
     if (sr) sr.style.width = `${Math.max(0, Math.min(100, anim.smoothFft.stR)).toFixed(1)}%`;
-
-    updateMusicProgressSmooth();
-    drawMusicEdgeVisualizer(dt);
-    animateMusicLiveOrbs(dt);
   }
 
   requestAnimationFrame(tickAnimation);
@@ -5395,16 +5396,19 @@ function renderMusicState(s) {
     }
 
     const pal = ca.palette || [];
-    if (swEl) {
+    const palKey = pal.map((rgb) => `${Number(rgb[0])|0},${Number(rgb[1])|0},${Number(rgb[2])|0}`).join("|");
+    if (swEl && palKey !== lastCoverSwatchesKey) {
+      lastCoverSwatchesKey = palKey;
       swEl.innerHTML = pal.map((rgb) => {
         const c = `${Number(rgb[0])|0},${Number(rgb[1])|0},${Number(rgb[2])|0}`;
         return `<span class="cover-orb" style="background:rgb(${c});box-shadow:0 0 10px rgba(${c},0.7);"></span>`;
       }).join("");
     }
-    if (glowEl && pal.length >= 2) {
+    if (glowEl && pal.length >= 2 && palKey !== lastCoverGlowKey) {
+      lastCoverGlowKey = palKey;
       const c0 = `${Number(pal[0][0])|0},${Number(pal[0][1])|0},${Number(pal[0][2])|0}`;
       const c1 = `${Number(pal[1][0])|0},${Number(pal[1][1])|0},${Number(pal[1][2])|0}`;
-      glowEl.style.background = `radial-gradient(circle at 18% 40%, rgb(${c0}), transparent 55%), radial-gradient(circle at 82% 65%, rgb(${c1}), transparent 58%)`;
+      glowEl.style.background = `radial-gradient(circle at 22% 40%, rgba(${c0},0.85), transparent 58%), radial-gradient(circle at 78% 65%, rgba(${c1},0.85), transparent 60%)`;
     }
 
     // #1 Sync playback state & progress bar
@@ -5724,67 +5728,69 @@ function renderState(s) {
     document.getElementById("barsFootMeta").textContent = "L · R · Side · Back · Moodlight";
   }
 
-  /* Lights & zones page + quick dashboard chips */
-  renderMonitorRow("left", s.left, s.enabled);
-  renderMonitorRow("right", s.right, s.enabled);
+  /* Lights & zones page + quick dashboard chips (only when visible) */
+  if (currentPage === "zones" || currentPage === "dashboard") {
+    renderMonitorRow("left", s.left, s.enabled);
+    renderMonitorRow("right", s.right, s.enabled);
 
-  const key = rooms.map(l => l.id).join("|");
-  if (key !== roomBuiltKey) {
-    buildRoomLights(rooms);
-    roomBuiltKey = key;
-  }
-  if (key !== quickBuiltKey) {
-    buildQuickLamps(s);
-    quickBuiltKey = key;
-  }
-
-  updateQuickLamp("mon_left", s.left, s.enabled);
-  updateQuickLamp("mon_right", s.right, s.enabled);
-
-  for (const l of rooms) {
-    updateQuickLamp(`rm_${l.id}`, l, s.enabled);
-    const isOffline = l.available === false;
-    const isOn = !isOffline && (Boolean(l.is_on) || Number(l.brightness) > 0);
-
-    const row = document.getElementById(`row_room_${l.id}`);
-    if (row) row.className = "lamp-row" + (l.enabled && !isOffline ? "" : " is-disabled");
-    paintOrb(`sw_room_${l.id}`, isOn, true, l.rgb, l.brightness, !isOffline);
-
-    const sub = document.getElementById(`sub_room_${l.id}`);
-    if (sub) {
-      if (isOffline) {
-        sub.textContent = `${l.entity_id} · unavailable in HA`;
-      } else if (isOn) {
-        sub.textContent = `${l.entity_id} · RGB(${l.rgb.join(",")}) · ${l.brightness}${l.enabled ? "" : " (sync off)"}`;
-      } else {
-        sub.textContent = `${l.entity_id} · ${l.enabled ? "off in HA" : "disabled · off"}`;
-      }
+    const key = rooms.map(l => l.id).join("|");
+    if (key !== roomBuiltKey) {
+      buildRoomLights(rooms);
+      roomBuiltKey = key;
+    }
+    if (key !== quickBuiltKey) {
+      buildQuickLamps(s);
+      quickBuiltKey = key;
     }
 
-    const enEl = document.getElementById(`en_room_${l.id}`);
-    if (enEl && document.activeElement !== enEl) enEl.checked = Boolean(l.enabled);
+    updateQuickLamp("mon_left", s.left, s.enabled);
+    updateQuickLamp("mon_right", s.right, s.enabled);
 
-    const briPct = Math.round(l.brightness_scale * 100);
-    const briEl = document.getElementById(`bri_room_${l.id}`);
-    if (briEl && document.activeElement !== briEl) briEl.value = briPct;
-    const vbri = document.getElementById(`vbri_room_${l.id}`);
-    if (vbri) vbri.textContent = `${briPct}%`;
+    for (const l of rooms) {
+      updateQuickLamp(`rm_${l.id}`, l, s.enabled);
+      const isOffline = l.available === false;
+      const isOn = !isOffline && (Boolean(l.is_on) || Number(l.brightness) > 0);
 
-    const smoPct = Math.round(l.smoothing_scale * 100);
-    const smoEl = document.getElementById(`smo_room_${l.id}`);
-    if (smoEl && document.activeElement !== smoEl) smoEl.value = smoPct;
-    const vsmo = document.getElementById(`vsmo_room_${l.id}`);
-    if (vsmo) vsmo.textContent = `${smoPct}%`;
+      const row = document.getElementById(`row_room_${l.id}`);
+      if (row) row.className = "lamp-row" + (l.enabled && !isOffline ? "" : " is-disabled");
+      paintOrb(`sw_room_${l.id}`, isOn, true, l.rgb, l.brightness, !isOffline);
+
+      const sub = document.getElementById(`sub_room_${l.id}`);
+      if (sub) {
+        if (isOffline) {
+          sub.textContent = `${l.entity_id} · unavailable in HA`;
+        } else if (isOn) {
+          sub.textContent = `${l.entity_id} · RGB(${l.rgb.join(",")}) · ${l.brightness}${l.enabled ? "" : " (sync off)"}`;
+        } else {
+          sub.textContent = `${l.entity_id} · ${l.enabled ? "off in HA" : "disabled · off"}`;
+        }
+      }
+
+      const enEl = document.getElementById(`en_room_${l.id}`);
+      if (enEl && document.activeElement !== enEl) enEl.checked = Boolean(l.enabled);
+
+      const briPct = Math.round(l.brightness_scale * 100);
+      const briEl = document.getElementById(`bri_room_${l.id}`);
+      if (briEl && document.activeElement !== briEl) briEl.value = briPct;
+      const vbri = document.getElementById(`vbri_room_${l.id}`);
+      if (vbri) vbri.textContent = `${briPct}%`;
+
+      const smoPct = Math.round(l.smoothing_scale * 100);
+      const smoEl = document.getElementById(`smo_room_${l.id}`);
+      if (smoEl && document.activeElement !== smoEl) smoEl.value = smoPct;
+      const vsmo = document.getElementById(`vsmo_room_${l.id}`);
+      if (vsmo) vsmo.textContent = `${smoPct}%`;
+    }
   }
 
-  renderLightsHub(s);
+  if (currentPage === "lights") renderLightsHub(s);
   if (currentPage === "music" && musicEntryNeedsDefault) {
     applyMusicEntryDefaultLights(s);
   }
-  renderMusicState(s);
-  renderAccentState(s);
+  if (currentPage === "music") renderMusicState(s);
+  if (currentPage === "accent") renderAccentState(s);
   renderV32Extensions(s);
-  renderAppSettings(s);
+  if (currentPage === "settings") renderAppSettings(s);
 
   if (!initialized && s.settings) {
     syncInputs(s.settings);
@@ -7653,12 +7659,11 @@ function drawMusicEdgeVisualizer(dt) {
     return;
   }
 
-  const cRect = cover.getBoundingClientRect();
-  const sRect = canvas.getBoundingClientRect();
-  const cx1 = cRect.left - sRect.left;
-  const cy1 = cRect.top - sRect.top;
-  const cw = cRect.width;
-  const ch = cRect.height;
+  const stage = document.getElementById("musicVisualizerStage");
+  const cx1 = (stage ? stage.offsetLeft : 0) + cover.offsetLeft;
+  const cy1 = (stage ? stage.offsetTop : 0) + cover.offsetTop;
+  const cw = cover.offsetWidth;
+  const ch = cover.offsetHeight;
   const cx2 = cx1 + cw;
   const cy2 = cy1 + ch;
   const midX = cx1 + cw * 0.5;
@@ -8450,9 +8455,11 @@ function renderV32Extensions(s) {
     if (box && !box.innerHTML.trim()) renderPerLampCalibration(s, lid);
   }
 
-  // Scenes & Light Alerts
-  if (s.scene_settings) renderScenesSection(s);
-  if (s.lights) populateAlertTargets(s.lights);
+  // Scenes & Light Alerts (only when visible)
+  if (currentPage === "scenes") {
+    if (s.scene_settings) renderScenesSection(s);
+    if (s.lights) populateAlertTargets(s.lights);
+  }
 
   // Room 2.5D & Zone Editor
   if (currentPage === "room") {

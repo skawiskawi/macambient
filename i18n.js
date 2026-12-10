@@ -624,11 +624,17 @@
       try { localStorage.setItem(STORAGE_KEY, currentLang); } catch (_) {}
     }
     apply(document.body);
+    if (currentLang === "pl") {
+      startObserver();
+    } else if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
     return changed;
   }
 
   function startObserver() {
-    if (observer || !document.body) return;
+    if (observer || !document.body || currentLang !== "pl") return;
     observer = new MutationObserver(function (mutations) {
       if (busy || currentLang !== "pl") return;
       busy = true;
