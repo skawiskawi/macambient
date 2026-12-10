@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 import webbrowser
-from collections.abc import Awaitable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -2798,52 +2798,55 @@ class AmbientController:
         t.start()
         return t
 
+    def _submit_coro(self, coro: Coroutine[Any, Any, Any]) -> None:
+        loop = self.loop
+        if loop is not None and loop.is_running() and not loop.is_closed():
+            with contextlib.suppress(RuntimeError):
+                asyncio.run_coroutine_threadsafe(coro, loop)
+                return
+        coro.close()
+
+    def _submit_call(self, fn: Callable[..., Any], *args: Any) -> bool:
+        loop = self.loop
+        if loop is not None and loop.is_running() and not loop.is_closed():
+            with contextlib.suppress(RuntimeError):
+                loop.call_soon_threadsafe(fn, *args)
+                return True
+        return False
+
     def request_toggle(self) -> None:
-        if self.loop:
-            asyncio.run_coroutine_threadsafe(
-                self.set_enabled(not self.enabled, sync_ha=True), self.loop
-            )
+        self._submit_coro(self.set_enabled(not self.enabled, sync_ha=True))
 
     def request_mode(self, mode: str) -> None:
-        if self.loop:
-            asyncio.run_coroutine_threadsafe(self.set_mode(mode), self.loop)
+        self._submit_coro(self.set_mode(mode))
 
     def request_preset(self, name: str) -> None:
-        if self.loop:
-            self.loop.call_soon_threadsafe(self.apply_preset, name)
-        else:
+        if not self._submit_call(self.apply_preset, name):
             self.apply_preset(name)
 
     def request_light_toggle(self, light_id: str) -> None:
         light = self._find_light(light_id)
-        if self.loop and light is not None:
-            asyncio.run_coroutine_threadsafe(
-                self.set_light_enabled(light_id, not light.enabled), self.loop
-            )
+        if light is not None:
+            self._submit_coro(self.set_light_enabled(light_id, not light.enabled))
 
     def request_sleep_change(self, sleeping: bool) -> None:
-        if self.loop:
-            asyncio.run_coroutine_threadsafe(self.set_system_sleeping(sleeping), self.loop)
+        self._submit_coro(self.set_system_sleeping(sleeping))
 
     def request_app_change(self, bundle_id: str, app_name: str) -> None:
-        if self.loop:
-            asyncio.run_coroutine_threadsafe(
-                self.apply_frontmost_app(bundle_id, app_name), self.loop
-            )
+        self._submit_coro(self.apply_frontmost_app(bundle_id, app_name))
 
     def request_hotkey_action(self, action: str) -> None:
         if action == "toggle":
             self.request_toggle()
         elif action == "freeze_accent":
-            if self.loop:
-                self.loop.call_soon_threadsafe(self.toggle_accent_freeze_current)
-            else:
+            if not self._submit_call(self.toggle_accent_freeze_current):
                 self.toggle_accent_freeze_current()
         elif action.startswith("mode:"):
             self.request_mode(action.split(":", 1)[1])
 
     def shutdown(self) -> None:
-        if self.loop:
+        loop = self.loop
+        if loop is not None and loop.is_running() and not loop.is_closed():
 
             async def _stop() -> None:
                 self._flush_autosave()
@@ -2859,8 +2862,8 @@ class AmbientController:
                 if self._uvicorn_server:
                     self._uvicorn_server.should_exit = True
 
-            fut = asyncio.run_coroutine_threadsafe(_stop(), self.loop)
             with contextlib.suppress(Exception):
+                fut = asyncio.run_coroutine_threadsafe(_stop(), loop)
                 fut.result(timeout=3.0)
 
 
