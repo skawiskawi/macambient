@@ -3480,27 +3480,25 @@
       <div class="glass-card deck-card">
         <div class="deck-header">
           <div>
-            <h3 class="deck-title">Ambient Parameters</h3>
+            <h3 class="deck-title">Screen Ambient</h3>
+            <span class="deck-sub">Choose a preset or tune response speed and brightness</span>
           </div>
           <div class="btn-cluster">
-            <button class="btn btn-sm" onclick="applyPreset('natural')">Natural</button>
-            <button class="btn btn-sm" onclick="applyPreset('film')">Film</button>
-            <button class="btn btn-sm" onclick="applyPreset('cinema_accent')">Cinema Accent</button>
-            <button class="btn btn-sm" onclick="applyPreset('game')">Game</button>
-            <button class="btn btn-sm" onclick="applyPreset('relax')">Relax</button>
+            <button class="btn btn-sm btn-preset" onclick="applyPreset('natural')">Natural</button>
+            <button class="btn btn-sm btn-preset" onclick="applyPreset('film')">Film</button>
+            <button class="btn btn-sm btn-preset" onclick="applyPreset('cinema_accent')">Cinema Accent</button>
+            <button class="btn btn-sm btn-preset" onclick="applyPreset('game')">Game</button>
+            <button class="btn btn-sm btn-preset" onclick="applyPreset('relax')">Relax</button>
             <button id="activateAmbientBtn" class="btn btn-sm btn-cta" onclick="activateMode('ambient')">Activate Ambient Mode</button>
           </div>
         </div>
 
-        <div class="check-row">
+        <div class="check-row" style="justify-content:space-between;align-items:center;">
           <label class="check-pill">
             <input id="auto_crop_black_bars" type="checkbox" checked onchange="pushCfg()">
             Auto-crop black bars (21:9 / 4:3)
           </label>
-          <label class="check-pill">
-            <input id="restore_on_stop" type="checkbox" checked onchange="pushCfg()">
-            Restore light state on stop (Snapshot)
-          </label>
+          <button type="button" class="btn btn-sm" onclick="syncLightsTiming()" title="Align smoothing, transition, and rate across all lights">Sync Lights Timing</button>
         </div>
 
         <div class="grid-2">
@@ -3509,32 +3507,12 @@
             <input id="fps" type="range" min="1" max="15" step="0.5" value="6" oninput="pushCfg()">
           </div>
           <div class="field">
-            <div class="field-head"><span>Transition Smoothing</span><span id="v_smoothing" class="field-val">0.3</span></div>
+            <div class="field-head"><span>Response Speed (Smoothing)</span><span id="v_smoothing" class="field-val">0.3</span></div>
             <input id="smoothing" type="range" min="0.05" max="1.0" step="0.05" value="0.3" oninput="pushCfg()">
-          </div>
-          <div class="field">
-            <div class="field-head"><span>Shadow Brightness Curve (Gamma)</span><span id="v_brightness_gamma" class="field-val">1.8</span></div>
-            <input id="brightness_gamma" type="range" min="1.0" max="2.6" step="0.1" value="1.8" oninput="pushCfg()">
-          </div>
-          <div class="field">
-            <div class="field-head"><span>Shadow Gray Neutralization</span><span id="v_shadow_neutral_threshold" class="field-val">0.045</span></div>
-            <input id="shadow_neutral_threshold" type="range" min="0.00" max="0.12" step="0.005" value="0.045" oninput="pushCfg()">
-          </div>
-          <div class="field">
-            <div class="field-head"><span>Low-Brightness Red Cut</span><span id="v_low_bri_red_cut" class="field-val">0.35</span></div>
-            <input id="low_bri_red_cut" type="range" min="0.00" max="0.70" step="0.05" value="0.35" oninput="pushCfg()">
           </div>
           <div class="field">
             <div class="field-head"><span>Color Saturation</span><span id="v_saturation_boost" class="field-val">1.0</span></div>
             <input id="saturation_boost" type="range" min="0.5" max="1.8" step="0.05" value="1.0" oninput="pushCfg()">
-          </div>
-          <div class="field">
-            <div class="field-head"><span>Edge Zone Width (L/R)</span><span id="v_zone_width" class="field-val">0.25</span></div>
-            <input id="zone_width" type="range" min="0.10" max="0.50" step="0.05" value="0.25" oninput="pushCfg()">
-          </div>
-          <div class="field">
-            <div class="field-head"><span>Deadband (Change Threshold)</span><span id="v_deadband" class="field-val">6</span></div>
-            <input id="deadband" type="range" min="1" max="25" step="1" value="6" oninput="pushCfg()">
           </div>
           <div class="field">
             <div class="field-head"><span>Minimum Brightness</span><span id="v_min_brightness" class="field-val">10</span></div>
@@ -3544,9 +3522,46 @@
             <div class="field-head"><span>Maximum Brightness</span><span id="v_max_brightness" class="field-val">230</span></div>
             <input id="max_brightness" type="range" min="50" max="255" step="5" value="230" oninput="pushCfg()">
           </div>
-          <div class="field">
-            <div class="field-head"><span>Cinema Bass Boost (Audio Hybrid)</span><span id="v_cinema_hybrid_boost" class="field-val">0.45</span></div>
-            <input id="cinema_hybrid_boost" type="range" min="0.00" max="1.20" step="0.05" value="0.45" oninput="pushCfg()">
+        </div>
+
+        <div style="display:flex;justify-content:center;padding-top:4px;">
+          <button id="ambientAdvBtn" type="button" class="btn btn-sm" onclick="toggleAmbientAdvanced()">Advanced ▾</button>
+        </div>
+
+        <div id="ambientAdvPanel" class="hidden">
+          <div style="border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:14px;">
+          <div class="check-row">
+            <label class="check-pill">
+              <input id="restore_on_stop" type="checkbox" checked onchange="pushCfg()">
+              Restore light state on stop (Snapshot)
+            </label>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <div class="field-head"><span>Shadow Brightness Curve (Gamma)</span><span id="v_brightness_gamma" class="field-val">1.8</span></div>
+              <input id="brightness_gamma" type="range" min="1.0" max="2.6" step="0.1" value="1.8" oninput="pushCfg()">
+            </div>
+            <div class="field">
+              <div class="field-head"><span>Shadow Gray Neutralization</span><span id="v_shadow_neutral_threshold" class="field-val">0.045</span></div>
+              <input id="shadow_neutral_threshold" type="range" min="0.00" max="0.12" step="0.005" value="0.045" oninput="pushCfg()">
+            </div>
+            <div class="field">
+              <div class="field-head"><span>Low-Brightness Red Cut</span><span id="v_low_bri_red_cut" class="field-val">0.35</span></div>
+              <input id="low_bri_red_cut" type="range" min="0.00" max="0.70" step="0.05" value="0.35" oninput="pushCfg()">
+            </div>
+            <div class="field">
+              <div class="field-head"><span>Edge Zone Width (L/R)</span><span id="v_zone_width" class="field-val">0.25</span></div>
+              <input id="zone_width" type="range" min="0.10" max="0.50" step="0.05" value="0.25" oninput="pushCfg()">
+            </div>
+            <div class="field">
+              <div class="field-head"><span>Deadband (Change Threshold)</span><span id="v_deadband" class="field-val">6</span></div>
+              <input id="deadband" type="range" min="1" max="25" step="1" value="6" oninput="pushCfg()">
+            </div>
+            <div class="field">
+              <div class="field-head"><span>Cinema Bass Boost (Audio Hybrid)</span><span id="v_cinema_hybrid_boost" class="field-val">0.45</span></div>
+              <input id="cinema_hybrid_boost" type="range" min="0.00" max="1.20" step="0.05" value="0.45" oninput="pushCfg()">
+            </div>
+          </div>
           </div>
         </div>
       </div>
@@ -6401,6 +6416,23 @@ function renderState(s) {
 /* =========================================================
    USER ACTIONS
    ========================================================= */
+function syncLightsTiming() {
+  sendCommand({ action: "sync_lights_timing" });
+  const msg = document.getElementById("msg");
+  if (msg) {
+    msg.textContent = "All lights timing synchronized";
+    setTimeout(() => { msg.textContent = ""; }, 2200);
+  }
+}
+
+function toggleAmbientAdvanced() {
+  const panel = document.getElementById("ambientAdvPanel");
+  const btn = document.getElementById("ambientAdvBtn");
+  if (!panel || !btn) return;
+  const open = panel.classList.toggle("hidden") === false;
+  btn.textContent = open ? "Advanced ▴" : "Advanced ▾";
+}
+
 function setTest(name) { sendCommand({ action: "set_test", name }); }
 function toggleMonitor(side, enabled) { sendCommand({ action: "toggle_monitor", side, enabled }); }
 function updateMonitor(side, brightness_scale) {

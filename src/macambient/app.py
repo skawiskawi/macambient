@@ -2115,6 +2115,14 @@ class AmbientController:
             await self.ha.refresh_tracking_states()
         return ok
 
+    def sync_all_lights_timing(self) -> None:
+        for lt in self.app_cfg.lights:
+            lt.smoothing_scale = 1.0
+            lt.transition_mult = 1.0
+            lt.min_interval = 0.0 if lt.role == "monitor" else 0.05
+        self._invalidate_all_outputs()
+        self._schedule_autosave(0.2)
+
     async def refresh_ha_tracking(self) -> None:
         await self.ha.refresh_tracking_states()
 
@@ -2738,14 +2746,21 @@ class AmbientController:
                 if not self.enabled or self.mode != "ambient" or self.test_mode:
                     return False
                 await self._ensure_snapshot()
-                base_trans = float(self.app_cfg.home_assistant.transition)
+                base_trans = (
+                    0.0
+                    if self.app_cfg.color.smoothing >= 0.85
+                    else float(self.app_cfg.home_assistant.transition)
+                )
                 turn_off_black = bool(self.app_cfg.color.turn_off_on_black)
                 scene_cut = self.color_engine.last_scene_cut
 
                 for light, st in to_send:
-                    eff_trans = (
-                        0.08 if scene_cut else round(base_trans * float(light.transition_mult), 2)
-                    )
+                    if base_trans <= 0.0:
+                        eff_trans = 0.0
+                    elif scene_cut:
+                        eff_trans = 0.08
+                    else:
+                        eff_trans = round(base_trans * float(light.transition_mult), 2)
                     await self._send_fixture(
                         light,
                         st.rgb,
