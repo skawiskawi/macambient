@@ -233,6 +233,7 @@
   "Manual Override Timeout (minutes)": "Czas ręcznego przejęcia (minuty)",
   "Manual override active": "Sterowanie ręczne aktywne",
   "Max Brightness": "Maks. jasność",
+  "Min Brightness": "Min. jasność",
   "Max Night Brightness": "Maks. jasność w nocy",
   "Maximum Brightness": "Maksymalna jasność",
   "Melody (Vocals / Mid)": "Melody (Wokal/Środek)",

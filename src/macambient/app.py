@@ -2513,7 +2513,25 @@ class AmbientController:
         if not send_to_lights:
             return
 
+        telemetry_states = self.music_engine.telemetry.get("light_states")
         for lid, out in outputs.items():
+            light = light_map.get(lid)
+            if (
+                light is not None
+                and not out.on_off_only
+                and out.state.brightness > 0
+                and light.brightness_scale < 0.999
+            ):
+                raw_scaled = int(round(out.state.brightness * float(light.brightness_scale)))
+                scaled_bri = 0 if light.brightness_scale <= 0.005 else max(1, min(255, raw_scaled))
+                out.state = ZoneState(
+                    rgb=out.state.rgb,
+                    brightness=scaled_bri,
+                    is_black=(scaled_bri <= 0),
+                    strip_rgb=out.state.strip_rgb,
+                )
+                if isinstance(telemetry_states, dict) and lid in telemetry_states:
+                    telemetry_states[lid]["brightness"] = scaled_bri
             self.light_states[lid] = out.state
         self._sync_monitor_preview_states()
 

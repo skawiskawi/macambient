@@ -5549,8 +5549,11 @@ function buildMusicLightsUI(lightsMap) {
   const box = document.getElementById("musicLightsConfig");
   if (!box) return;
   box.innerHTML = "";
+  const allLightsMap = Object.fromEntries(getMusicAllLights(lastState).map(l => [l.id, l]));
   for (const [lid, cfg] of Object.entries(lightsMap)) {
     const safeLid = escapeHtml(lid);
+    const lInfo = allLightsMap[lid];
+    const briPct = Math.round(Number(lInfo?.brightness_scale ?? 1.0) * 100);
     const opts = ROLE_OPTIONS.map(([val, txt]) => `<option value="${escapeHtml(val)}">${escapeHtml(txt)}</option>`).join("");
     const item = document.createElement("div");
     item.className = "choreo-item";
@@ -5576,11 +5579,15 @@ function buildMusicLightsUI(lightsMap) {
       </div>
       <div class="choreo-sliders">
         <div class="field">
-          <div class="field-head"><span>Min (Floor)</span><span id="vml_min_${safeLid}" class="field-val">${escapeHtml(cfg.min_brightness)}</span></div>
+          <div class="field-head"><span>Brightness</span><span id="vml_bri_${safeLid}" class="field-val">${briPct}%</span></div>
+          <input id="ml_bri_${safeLid}" type="range" min="0" max="100" step="5" value="${briPct}">
+        </div>
+        <div class="field">
+          <div class="field-head"><span>Min Brightness</span><span id="vml_min_${safeLid}" class="field-val">${escapeHtml(cfg.min_brightness)}</span></div>
           <input id="ml_min_${safeLid}" type="range" min="0" max="200" step="5">
         </div>
         <div class="field">
-          <div class="field-head"><span>Max</span><span id="vml_max_${safeLid}" class="field-val">${escapeHtml(cfg.max_brightness)}</span></div>
+          <div class="field-head"><span>Max Brightness</span><span id="vml_max_${safeLid}" class="field-val">${escapeHtml(cfg.max_brightness)}</span></div>
           <input id="ml_max_${safeLid}" type="range" min="40" max="255" step="5">
         </div>
         <div class="field">
@@ -5594,6 +5601,13 @@ function buildMusicLightsUI(lightsMap) {
       </div>
     `;
     box.appendChild(item);
+    const briEl = document.getElementById(`ml_bri_${lid}`);
+    if (briEl) briEl.addEventListener("input", () => {
+      const pct = Math.max(0, Math.min(100, parseInt(briEl.value, 10) || 0));
+      const vBri = document.getElementById(`vml_bri_${lid}`);
+      if (vBri) vBri.textContent = `${pct}%`;
+      sendCommand({ action: "update_light", id: lid, patch: { brightness_scale: pct / 100.0 } });
+    });
     for (const prefix of ["ml_role_", "ml_lock_", "ml_onoff_"]) {
       const el = document.getElementById(`${prefix}${lid}`);
       if (el) el.addEventListener("change", () => pushMusicLight(lid));
@@ -5920,6 +5934,16 @@ function renderMusicState(s) {
     buildMusicLightsUI(lmap);
     musicBuiltKey = key;
     musicSynced = false;
+  }
+
+  for (const l of getMusicAllLights(s)) {
+    const briEl = document.getElementById(`ml_bri_${l.id}`);
+    if (briEl && document.activeElement !== briEl) {
+      const briPct = Math.round(Number(l.brightness_scale ?? 1.0) * 100);
+      briEl.value = briPct;
+      const vBri = document.getElementById(`vml_bri_${l.id}`);
+      if (vBri) vBri.textContent = `${briPct}%`;
+    }
   }
 
   if (!musicSynced) {
