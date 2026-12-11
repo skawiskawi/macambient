@@ -1847,6 +1847,13 @@ class AmbientController:
             ):
                 ui_cfg.accent_color = clean_accent.upper()
 
+        if patch.get("clear_google_maps_api_key") is True:
+            save_env_var("GOOGLE_MAPS_API_KEY", "", self.env_path)
+        elif "google_maps_api_key" in patch and isinstance(patch["google_maps_api_key"], str):
+            clean_gmaps = patch["google_maps_api_key"].strip()
+            if clean_gmaps:
+                save_env_var("GOOGLE_MAPS_API_KEY", clean_gmaps, self.env_path)
+
         if "spotify_client_id" in patch and isinstance(patch["spotify_client_id"], str):
             clean_cid = patch["spotify_client_id"].strip()
             if clean_cid:
@@ -2095,6 +2102,21 @@ class AmbientController:
         if lt.transport == "ha":
             return ha_tel.get(lt.entity_id, default_tel)
         return udp_tel.get(lt.id, default_tel)
+
+    async def toggle_ha_automation(self, entity_id: str, enabled: bool) -> bool:
+        ok = await self.ha.set_automation_enabled(entity_id, enabled)
+        if ok:
+            await self.ha.refresh_tracking_states()
+        return ok
+
+    async def trigger_ha_automation(self, entity_id: str) -> bool:
+        ok = await self.ha.trigger_automation(entity_id)
+        if ok:
+            await self.ha.refresh_tracking_states()
+        return ok
+
+    async def refresh_ha_tracking(self) -> None:
+        await self.ha.refresh_tracking_states()
 
     def get_snapshot(self) -> dict[str, Any]:
         c = self.app_cfg.color
@@ -2345,9 +2367,11 @@ class AmbientController:
                 "webui_language": str(self.app_cfg.webui.language or "en"),
                 "webui_theme": str(self.app_cfg.webui.theme or "glass"),
                 "webui_accent": str(self.app_cfg.webui.accent_color or "#D14BFF"),
+                "google_maps_api_key": load_env_var("GOOGLE_MAPS_API_KEY", self.env_path),
                 "spotify_redirect_uri": self.spotify_redirect_uri(),
             },
             "spotify_api": self.spotify_api.status(),
+            "tracking": self.ha.get_tracking_snapshot(),
             "error": (
                 self.last_error
                 or (

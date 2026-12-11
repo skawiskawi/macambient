@@ -175,6 +175,7 @@ class HomeAssistantClient:
         self._entity_supports_color_temp: dict[str, bool] = {}
         self._entity_available: dict[str, bool] = {}
         self._entity_states: dict[str, dict[str, Any]] = {}
+        self._tracking_entities: dict[str, dict[str, Any]] = {}
         self._suppress_override_until: float = 0.0
         self._msg_id: int = 1
         self.connected: bool = False
@@ -209,6 +210,9 @@ class HomeAssistantClient:
             if ent and ent not in entities:
                 entities.append(ent)
         for ent in sorted(self._managed_lights):
+            if ent not in entities:
+                entities.append(ent)
+        for ent in sorted(self._tracking_entities):
             if ent not in entities:
                 entities.append(ent)
         return entities
@@ -551,6 +555,65 @@ class HomeAssistantClient:
             return True
         return False
 
+    @staticmethod
+    def _is_tracking_domain(entity_id: str) -> bool:
+        return entity_id.startswith(("person.", "device_tracker.", "zone.", "automation."))
+
+    def _cache_tracking_entity(self, entity_id: str, state_obj: dict[str, Any]) -> None:
+        if not self._is_tracking_domain(entity_id):
+            return
+        attrs_raw = state_obj.get("attributes")
+        attrs = attrs_raw if isinstance(attrs_raw, dict) else {}
+        domain = entity_id.split(".", 1)[0]
+        raw_lat = attrs.get("latitude")
+        raw_lon = attrs.get("longitude")
+        lat = float(raw_lat) if isinstance(raw_lat, (int, float)) else None
+        lon = float(raw_lon) if isinstance(raw_lon, (int, float)) else None
+        raw_acc = attrs.get("gps_accuracy")
+        acc = float(raw_acc) if isinstance(raw_acc, (int, float)) else None
+        raw_rad = attrs.get("radius")
+        rad = float(raw_rad) if isinstance(raw_rad, (int, float)) else None
+        self._tracking_entities[entity_id] = {
+            "entity_id": entity_id,
+            "domain": domain,
+            "name": str(attrs.get("friendly_name") or entity_id),
+            "state": str(state_obj.get("state") or "unknown"),
+            "latitude": lat,
+            "longitude": lon,
+            "gps_accuracy": acc,
+            "radius": rad,
+            "source": str(attrs.get("source") or "") or None,
+            "last_changed": state_obj.get("last_changed") or state_obj.get("last_updated"),
+            "last_triggered": attrs.get("last_triggered"),
+        }
+
+    def get_tracking_snapshot(self) -> dict[str, list[dict[str, Any]]]:
+        trackers: list[dict[str, Any]] = []
+        zones: list[dict[str, Any]] = []
+        automations: list[dict[str, Any]] = []
+        for item in self._tracking_entities.values():
+            dom = item["domain"]
+            if dom in ("device_tracker", "person"):
+                trackers.append(dict(item))
+            elif dom == "zone":
+                zones.append(dict(item))
+            elif dom == "automation":
+                automations.append(dict(item))
+        trackers.sort(
+            key=lambda x: (
+                0 if (x["latitude"] is not None and x["longitude"] is not None) else 1,
+                0 if x["domain"] == "device_tracker" else 1,
+                x["name"].lower(),
+            )
+        )
+        zones.sort(key=lambda x: x["name"].lower())
+        automations.sort(key=lambda x: x["name"].lower())
+        return {
+            "trackers": trackers,
+            "zones": zones,
+            "automations": automations,
+        }
+
     def _cache_entity_features(self, entity_id: str, state_obj: dict[str, Any]) -> None:
         if not entity_id.startswith("light."):
             return
@@ -590,6 +653,8 @@ class HomeAssistantClient:
                         and self.on_light_state_changed is not None
                     ):
                         await self.on_light_state_changed(entity_id, dict(live))
+                elif self._is_tracking_domain(entity_id):
+                    self._cache_tracking_entity(entity_id, item)
                 self._cache_entity_features(entity_id, item)
             if entity_id in non_light:
                 await self._dispatch_entity_state(str(entity_id), item, is_initial=True)
@@ -954,6 +1019,7 @@ class HomeAssistantClient:
     ) -> None:
         recovered = self._update_entity_availability(entity_id, state_obj)
         live_state = self._cache_light_state(entity_id, state_obj)
+        self._cache_tracking_entity(entity_id, state_obj)
         self._cache_entity_features(entity_id, state_obj)
         if (
             live_state is not None
@@ -1273,6 +1339,25 @@ class HomeAssistantClient:
             self._inflight_counts[cmd.entity_id] = remaining
             if remaining == 0:
                 done_evt.set()
+
+    async def refresh_tracking_states(self) -> None:
+        if not self.connected:
+            return
+        prev_keys = set(self._tracking_entities)
+        await self._fetch_initial_states()
+        if set(self._tracking_entities) != prev_keys:
+            await self._subscribe_entity_triggers()
+
+    async def set_automation_enabled(self, entity_id: str, enabled: bool) -> bool:
+        if not self.connected or not entity_id.startswith("automation."):
+            return False
+        service = "turn_on" if enabled else "turn_off"
+        return await self.call_service_wait("automation", service, {"entity_id": entity_id})
+
+    async def trigger_automation(self, entity_id: str) -> bool:
+        if not self.connected or not entity_id.startswith("automation."):
+            return False
+        return await self.call_service_wait("automation", "trigger", {"entity_id": entity_id})
 
     async def set_sync_switch(self, enabled: bool) -> None:
         if not self.sync_switch or not self.connected:

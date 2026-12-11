@@ -3186,6 +3186,21 @@
         </span>
         <span class="mode-dot" title="Active Music Sync mode"></span>
       </button>
+
+      <!-- 4. TRACKING & AUTOMATIONS -->
+      <div class="nav-label">4 · Tracking &amp; Automations</div>
+      <button id="nav-tracking" class="nav-item" onclick="navigate('tracking')">
+        <span class="nav-item-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          Location &amp; Map
+        </span>
+      </button>
+      <div class="nav-sub">
+        <button id="nav-automations" class="nav-sub-btn" onclick="navigate('automations')">
+          <span>Automations</span>
+          <span id="navAutomationsCount" class="pill cyan num" style="font-size:10px;">0</span>
+        </button>
+      </div>
     </nav>
 
     <div class="sidebar-footer">
@@ -4502,7 +4517,7 @@
             <option value="pl">Polski</option>
           </select>
         </div>
-        <div class="grid-2">
+        <div class="grid-2" style="margin-bottom:14px;">
           <div class="field">
             <div class="field-head"><span>Bind Host</span></div>
             <input id="cfg_webui_host" class="settings-text-input num" type="text" autocomplete="off" placeholder="127.0.0.1">
@@ -4512,9 +4527,63 @@
             <input id="cfg_webui_port" class="settings-text-input num" type="number" min="1024" max="65535" value="8765">
           </div>
         </div>
+        <div class="field" style="margin-bottom:14px;">
+          <div class="field-head"><span>Google Maps API Key (optional, enables Maps JS API v3)</span></div>
+          <input id="cfg_gmaps_key" class="settings-text-input num" type="password" autocomplete="new-password" placeholder="Leave empty to use built-in Google Maps embed">
+        </div>
         <div class="btn-cluster">
           <button type="button" class="btn btn-sm btn-cta" onclick="saveGeneralAppSettings()">Save Preferences</button>
         </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PAGE 4A: TRACKING & LOCATION (GOOGLE MAPS)
+         ========================================== -->
+    <section id="page-tracking" class="page-view" aria-label="Location & Map">
+      <div class="glass-card deck-card" style="padding:20px;">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Phone Location (Google Maps)</h3>
+            <span id="trackingSubtitle" class="deck-sub">Real-time device position from Home Assistant</span>
+          </div>
+          <div class="btn-cluster">
+            <span id="trackingStatusPill" class="pill cyan num">Checking...</span>
+            <select id="trackingEntitySelect" class="select-input" style="height:30px;min-width:170px;" onchange="onTrackingEntityChange(this.value)" data-no-i18n></select>
+            <button type="button" class="btn btn-sm" onclick="refreshTrackingNow()">Refresh ↻</button>
+            <a id="trackingOpenGmaps" class="btn btn-sm" href="https://maps.google.com" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+          </div>
+        </div>
+
+        <div id="trackingMapStage" style="width:100%;height:clamp(420px,64vh,700px);border-radius:var(--radius-md);overflow:hidden;border:1px solid var(--border);background:var(--input-bg);position:relative;">
+          <iframe id="trackingGmapsFrame" title="Google Maps Phone Location" loading="lazy" referrerpolicy="no-referrer-when-downgrade" style="width:100%;height:100%;border:0;display:block;" allowfullscreen></iframe>
+          <div id="trackingGmapsJsHost" class="hidden" style="width:100%;height:100%;"></div>
+        </div>
+
+        <div id="trackingMetaRow" class="legend-row" style="justify-content:space-between;padding-top:4px;">
+          <span id="trackingCoordsTxt" class="num">Coordinates: --</span>
+          <span id="trackingAccTxt" class="num">Accuracy: --</span>
+          <span id="trackingHintTxt" style="color:var(--text-muted);"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PAGE 4B: HOME ASSISTANT AUTOMATIONS
+         ========================================== -->
+    <section id="page-automations" class="page-view" aria-label="Automations">
+      <div class="glass-card deck-card">
+        <div class="deck-header">
+          <div>
+            <h3 class="deck-title">Home Assistant Automations</h3>
+            <span class="deck-sub">Enable, disable, or trigger automations synced from Home Assistant</span>
+          </div>
+          <div class="btn-cluster">
+            <span id="automationsCountPill" class="pill cyan num">0 automations</span>
+            <button type="button" class="btn btn-sm" onclick="refreshTrackingNow()">Refresh ↻</button>
+          </div>
+        </div>
+        <div id="automationsList" class="lamp-list"></div>
       </div>
     </section>
 
@@ -4579,6 +4648,14 @@ const PAGE_META = {
   calibration: {
     title: "LED Calibration",
     subtitle: "RGB white balance and test patterns"
+  },
+  tracking: {
+    title: "Location & Map",
+    subtitle: "Live phone location on Google Maps"
+  },
+  automations: {
+    title: "Automations",
+    subtitle: "Home Assistant automations control and triggers"
   },
   settings: {
     title: "Settings",
@@ -6088,6 +6165,8 @@ function renderState(s) {
   const activeCount = allLights.filter(x => x.enabled && x.available !== false).length;
   document.getElementById("kpiLamps").textContent = `${lSum.on} / ${lSum.total} ON`;
   document.getElementById("navZonesCount").textContent = `${activeCount}/${allLights.length}`;
+  const navAutoCnt = document.getElementById("navAutomationsCount");
+  if (navAutoCnt) navAutoCnt.textContent = String((s.tracking?.automations || []).length);
   const lBadge = document.getElementById("kpiLampsBadge");
   if (lSum.total > 0 && lSum.online === 0) {
     lBadge.textContent = "OFFLINE";
@@ -6308,6 +6387,8 @@ function renderState(s) {
   }
   if (currentPage === "music") renderMusicState(s);
   if (currentPage === "accent") renderAccentState(s);
+  if (currentPage === "tracking") renderTrackingPage(s);
+  if (currentPage === "automations") renderAutomationsPage(s);
   renderV32Extensions(s);
   if (currentPage === "settings") renderAppSettings(s);
 
@@ -6596,6 +6677,13 @@ function renderAppSettings(s) {
     } else {
       syncThemeSettingsControls(cfg.webui_theme, srvAccent);
     }
+  }
+
+  const gmapsEl = document.getElementById("cfg_gmaps_key");
+  if (gmapsEl && document.activeElement !== gmapsEl) {
+    gmapsEl.placeholder = cfg.google_maps_api_key
+      ? "Configured in .env — paste to replace"
+      : "Leave empty to use built-in Google Maps embed";
   }
 
   if (appSettingsSynced) return;
@@ -6967,6 +7055,8 @@ function saveGeneralAppSettings() {
     webui_port: parseInt(document.getElementById("cfg_webui_port")?.value || "8765", 10),
     webui_language: document.getElementById("cfg_webui_language")?.value === "pl" ? "pl" : "en"
   };
+  const gmapsVal = (document.getElementById("cfg_gmaps_key")?.value || "").trim();
+  if (gmapsVal) patch.google_maps_api_key = gmapsVal;
   sendCommand({ action: "update_app_settings", patch });
   appSettingsSynced = false;
   const msg = document.getElementById("msg");
@@ -9426,6 +9516,247 @@ function renderZoneCanvas() {
     ctx.fillRect(x, y, w, h);
     ctx.strokeRect(x, y, w, h);
     ctx.setLineDash([]);
+  }
+}
+
+/* =========================================================
+   TRACKING (GOOGLE MAPS) & HOME ASSISTANT AUTOMATIONS
+   ========================================================= */
+let selectedTrackingEntity = lsGet("selectedTrackingEntity", "");
+let lastGmapsEmbedUrl = "";
+let gmapsJsLoadedKey = "";
+let gmapsJsLoading = false;
+let gmapsMapInstance = null;
+let gmapsPhoneMarker = null;
+let gmapsHomeCircle = null;
+
+function onTrackingEntityChange(entityId) {
+  selectedTrackingEntity = entityId || "";
+  lsSet("selectedTrackingEntity", selectedTrackingEntity);
+  if (lastState) renderTrackingPage(lastState);
+}
+
+function refreshTrackingNow() {
+  sendCommand({ action: "refresh_tracking" });
+}
+
+function _ensureGoogleMapsJs(apiKey, onReady) {
+  if (!apiKey) return;
+  if (window.google && window.google.maps && gmapsJsLoadedKey === apiKey) {
+    onReady();
+    return;
+  }
+  if (gmapsJsLoading) return;
+  gmapsJsLoading = true;
+  window.__onMacAmbientGmapsReady = () => {
+    gmapsJsLoading = false;
+    gmapsJsLoadedKey = apiKey;
+    onReady();
+  };
+  const sc = document.createElement("script");
+  sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&v=weekly&libraries=marker&callback=__onMacAmbientGmapsReady`;
+  sc.async = true;
+  sc.defer = true;
+  document.head.appendChild(sc);
+}
+
+function _renderGoogleMapsJs(lat, lng, label, homeZone) {
+  const host = document.getElementById("trackingGmapsJsHost");
+  if (!host || !window.google || !window.google.maps) return;
+  const pos = { lat, lng };
+  if (!gmapsMapInstance) {
+    gmapsMapInstance = new google.maps.Map(host, {
+      center: pos,
+      zoom: 16,
+      mapId: "MACAMBIENT_TRACKING_MAP",
+      mapTypeControl: true,
+      streetViewControl: false,
+      fullscreenControl: true
+    });
+  } else {
+    gmapsMapInstance.setCenter(pos);
+  }
+  if (google.maps.marker && google.maps.marker.AdvancedMarkerElement) {
+    if (!gmapsPhoneMarker) {
+      gmapsPhoneMarker = new google.maps.marker.AdvancedMarkerElement({
+        map: gmapsMapInstance,
+        position: pos,
+        title: label
+      });
+    } else {
+      gmapsPhoneMarker.position = pos;
+      gmapsPhoneMarker.title = label;
+    }
+  } else {
+    if (!gmapsPhoneMarker) {
+      gmapsPhoneMarker = new google.maps.Marker({ map: gmapsMapInstance, position: pos, title: label });
+    } else {
+      gmapsPhoneMarker.setPosition(pos);
+    }
+  }
+  if (homeZone && typeof homeZone.latitude === "number" && typeof homeZone.longitude === "number") {
+    const hCenter = { lat: homeZone.latitude, lng: homeZone.longitude };
+    const rad = Number(homeZone.radius) || 100;
+    if (!gmapsHomeCircle) {
+      gmapsHomeCircle = new google.maps.Circle({
+        map: gmapsMapInstance,
+        center: hCenter,
+        radius: rad,
+        strokeColor: "#18D4FF",
+        strokeOpacity: 0.7,
+        strokeWeight: 1.5,
+        fillColor: "#18D4FF",
+        fillOpacity: 0.14
+      });
+    } else {
+      gmapsHomeCircle.setCenter(hCenter);
+      gmapsHomeCircle.setRadius(rad);
+    }
+  }
+}
+
+function renderTrackingPage(s) {
+  const tr = s.tracking || {};
+  const trackers = Array.isArray(tr.trackers) ? tr.trackers : [];
+  const zones = Array.isArray(tr.zones) ? tr.zones : [];
+  const homeZone = zones.find(z => z.entity_id === "zone.home") || zones[0] || null;
+
+  const sel = document.getElementById("trackingEntitySelect");
+  if (sel) {
+    const key = trackers.map(t => t.entity_id).join("|");
+    if (sel.dataset.builtKey !== key) {
+      sel.innerHTML = "";
+      if (!trackers.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No trackers in HA";
+        sel.appendChild(opt);
+      } else {
+        for (const t of trackers) {
+          const opt = document.createElement("option");
+          opt.value = t.entity_id;
+          const hasGps = typeof t.latitude === "number" && typeof t.longitude === "number";
+          opt.textContent = `${t.name} (${hasGps ? t.state : "no GPS"})`;
+          sel.appendChild(opt);
+        }
+      }
+      sel.dataset.builtKey = key;
+    }
+    if (!selectedTrackingEntity || !trackers.some(t => t.entity_id === selectedTrackingEntity)) {
+      const withGps = trackers.find(t => typeof t.latitude === "number" && typeof t.longitude === "number");
+      selectedTrackingEntity = (withGps || trackers[0])?.entity_id || "";
+    }
+    if (document.activeElement !== sel && sel.value !== selectedTrackingEntity) {
+      sel.value = selectedTrackingEntity;
+    }
+  }
+
+  const chosen = trackers.find(t => t.entity_id === selectedTrackingEntity) || trackers[0] || null;
+  const hasPhoneGps = chosen && typeof chosen.latitude === "number" && typeof chosen.longitude === "number";
+  const lat = hasPhoneGps ? chosen.latitude : (homeZone?.latitude ?? null);
+  const lng = hasPhoneGps ? chosen.longitude : (homeZone?.longitude ?? null);
+
+  const pill = document.getElementById("trackingStatusPill");
+  const coordsEl = document.getElementById("trackingCoordsTxt");
+  const accEl = document.getElementById("trackingAccTxt");
+  const hintEl = document.getElementById("trackingHintTxt");
+  const openBtn = document.getElementById("trackingOpenGmaps");
+
+  if (pill) {
+    if (hasPhoneGps) {
+      pill.textContent = `${chosen.name}: ${chosen.state}`;
+      pill.className = "pill " + (chosen.state === "home" ? "ok" : "cyan") + " num";
+    } else if (homeZone) {
+      pill.textContent = "Home Zone (waiting for phone GPS)";
+      pill.className = "pill warn num";
+    } else {
+      pill.textContent = "No location data";
+      pill.className = "pill err num";
+    }
+  }
+
+  if (coordsEl) {
+    coordsEl.textContent = (typeof lat === "number" && typeof lng === "number")
+      ? `Coordinates: ${lat.toFixed(6)}, ${lng.toFixed(6)}`
+      : "Coordinates: --";
+  }
+  if (accEl) {
+    accEl.textContent = (hasPhoneGps && typeof chosen.gps_accuracy === "number")
+      ? `Accuracy: ±${Math.round(chosen.gps_accuracy)} m`
+      : (homeZone?.radius ? `Zone radius: ${Math.round(homeZone.radius)} m` : "Accuracy: --");
+  }
+  if (hintEl) {
+    hintEl.textContent = hasPhoneGps
+      ? (chosen.source ? `Source: ${chosen.source}` : "Live GPS from Home Assistant")
+      : "Install Home Assistant Companion App on your phone & enable Location tracking to show your phone pin.";
+  }
+
+  if (typeof lat === "number" && typeof lng === "number") {
+    const gmapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+    if (openBtn) openBtn.href = gmapsUrl;
+    const apiKey = (s.app_settings?.google_maps_api_key || "").trim();
+    const iframe = document.getElementById("trackingGmapsFrame");
+    const jsHost = document.getElementById("trackingGmapsJsHost");
+    if (apiKey) {
+      if (iframe) iframe.classList.add("hidden");
+      if (jsHost) jsHost.classList.remove("hidden");
+      _ensureGoogleMapsJs(apiKey, () => _renderGoogleMapsJs(lat, lng, chosen?.name || "Phone", homeZone));
+    } else {
+      if (jsHost) jsHost.classList.add("hidden");
+      if (iframe) {
+        iframe.classList.remove("hidden");
+        const embedUrl = `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`;
+        if (embedUrl !== lastGmapsEmbedUrl) {
+          lastGmapsEmbedUrl = embedUrl;
+          iframe.src = embedUrl;
+        }
+      }
+    }
+  }
+}
+
+function renderAutomationsPage(s) {
+  const tr = s.tracking || {};
+  const autos = Array.isArray(tr.automations) ? tr.automations : [];
+  const pill = document.getElementById("automationsCountPill");
+  if (pill) pill.textContent = `${autos.length} ${autos.length === 1 ? "automation" : "automations"}`;
+  const navCnt = document.getElementById("navAutomationsCount");
+  if (navCnt) navCnt.textContent = String(autos.length);
+
+  const list = document.getElementById("automationsList");
+  if (!list) return;
+  if (!autos.length) {
+    list.innerHTML = `<div class="lamp-row"><span style="color:var(--text-muted);font-size:12.5px;">No automations found in Home Assistant.</span></div>`;
+    return;
+  }
+  const key = autos.map(a => `${a.entity_id}:${a.state}:${a.last_triggered || ""}`).join("|");
+  if (list.dataset.builtKey === key) return;
+  list.dataset.builtKey = key;
+  list.innerHTML = "";
+  for (const a of autos) {
+    const isOn = a.state === "on";
+    const row = document.createElement("div");
+    row.className = "lamp-row";
+    const lastTrig = a.last_triggered ? new Date(a.last_triggered).toLocaleString() : "Never triggered";
+    row.innerHTML = `
+      <div class="lamp-row-top">
+        <div class="lamp-identity">
+          <span class="glow-orb" style="background:${isOn ? "var(--ok)" : "rgba(255,255,255,0.18)"};box-shadow:${isOn ? "0 0 10px var(--ok)" : "none"};"></span>
+          <div>
+            <div class="lamp-name">${escapeHtml(a.name)} <span class="pill ${isOn ? "ok" : "warn"}">${isOn ? "ON" : "OFF"}</span></div>
+            <div class="lamp-sub num">${escapeHtml(a.entity_id)} · ${escapeHtml(lastTrig)}</div>
+          </div>
+        </div>
+        <div class="lamp-actions">
+          <button type="button" class="btn btn-sm" onclick="sendCommand({action:'ha_automation_trigger',entity_id:'${escapeHtml(a.entity_id)}'})">Run ▶</button>
+          <label class="switch" aria-label="Toggle ${escapeHtml(a.name)}">
+            <input type="checkbox" ${isOn ? "checked" : ""} onchange="sendCommand({action:'ha_automation_toggle',entity_id:'${escapeHtml(a.entity_id)}',enabled:this.checked})">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </div>
+    `;
+    list.appendChild(row);
   }
 }
 
