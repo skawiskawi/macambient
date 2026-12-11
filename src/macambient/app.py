@@ -5,6 +5,7 @@ import contextlib
 import copy
 import logging
 import os
+import resource
 import secrets
 import subprocess
 import sys
@@ -258,6 +259,10 @@ class AmbientController:
         self._last_test_sig: tuple[Any, ...] | None = None
         self._manual_overrides: dict[str, float] = {}
         self._manual_optimistic_until: dict[str, float] = {}
+        self._cpu_last_wall: float = time.monotonic()
+        _ru0 = resource.getrusage(resource.RUSAGE_SELF)
+        self._cpu_last_proc: float = float(_ru0.ru_utime + _ru0.ru_stime)
+        self._cpu_pct_cached: float = 0.0
 
         self.audio_analyzer = AudioAnalyzer(self.app_cfg.audio)
         cap_cfg = self.app_cfg.capture
@@ -782,7 +787,27 @@ class AmbientController:
             await self.ha.set_sync_switch(self.enabled)
         self._schedule_autosave(0.2)
 
+    def _sample_process_stats(self) -> dict[str, Any]:
+        now = time.monotonic()
+        ru = resource.getrusage(resource.RUSAGE_SELF)
+        proc_t = float(ru.ru_utime + ru.ru_stime)
+        dt_wall = now - self._cpu_last_wall
+        if dt_wall >= 0.4:
+            dt_proc = max(0.0, proc_t - self._cpu_last_proc)
+            self._cpu_pct_cached = round(max(0.0, min(999.0, (dt_proc / dt_wall) * 100.0)), 1)
+            self._cpu_last_wall = now
+            self._cpu_last_proc = proc_t
+        rss_div = (1024 * 1024) if sys.platform == "darwin" else 1024
+        rss_mb = round(float(ru.ru_maxrss) / rss_div, 1)
+        return {
+            "cpu_pct": self._cpu_pct_cached,
+            "rss_mb": rss_mb,
+            "threads": threading.active_count(),
+        }
+
     async def activate_mode(self, mode: str) -> None:
+        self.test_mode = None
+        self._last_test_sig = None
         auto_enabled = self._ensure_any_light_enabled()
         if mode in VALID_MODES and self.mode != mode:
             await self.set_mode(mode, sync_ha=True)
@@ -2188,6 +2213,7 @@ class AmbientController:
             "test_mode": self.test_mode,
             "ha_connected": self.ha.connected,
             "actual_fps": self.actual_fps,
+            "process_stats": self._sample_process_stats(),
             "capture_status": self.capture.status(),
             "bias_active_kelvin": self.bias_active_kelvin,
             "crop_pct": dict(self.color_engine.crop_pct),

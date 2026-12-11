@@ -266,6 +266,7 @@
     box-shadow: 0 0 18px rgba(203, 60, 255, 0.45);
     flex-shrink: 0;
   }
+  .logo-badge svg { stroke: var(--accent-fg); }
 
   .brand-name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 
@@ -686,7 +687,7 @@
   .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 
   /* KPI GRID */
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
   .kpi-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
   .kpi-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-secondary); font-size: 12px; font-weight: 500; }
   .kpi-label { display: inline-flex; align-items: center; gap: 7px; }
@@ -3018,6 +3019,11 @@
     background: #050505;
     border-color: #262626;
   }
+  :root[data-theme="minimalist"] .logo-badge {
+    background: var(--accent);
+    border: 1px solid #333333;
+    box-shadow: none;
+  }
   @media (max-width: 640px) {
     .theme-style-grid { grid-template-columns: 1fr; }
   }
@@ -3060,7 +3066,7 @@
             <path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1z"/>
           </svg>
         </div>
-        <span class="brand-name">MacAmbient</span>
+        <span class="brand-name" data-no-i18n>macambient</span>
       </div>
       <button id="nav-settings" type="button" class="brand-gear-btn" onclick="navigate('settings')" title="Settings" aria-label="Open Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -3140,7 +3146,7 @@
     <div class="sidebar-footer">
       <div class="avatar-glow">MA</div>
       <div class="profile-meta">
-        <strong>MacAmbient</strong>
+        <strong data-no-i18n>macambient</strong>
         <span id="sidebarStatus" class="num">Connecting...</span>
       </div>
     </div>
@@ -3281,6 +3287,19 @@
           <div class="kpi-bottom">
             <span id="kpiHaText" class="kpi-value" style="font-size:19px;">Connected</span>
             <span id="haStatus" class="pill ok">WS</span>
+          </div>
+        </div>
+
+        <div class="glass-card kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+              App CPU
+            </span>
+          </div>
+          <div class="kpi-bottom">
+            <span id="kpiCpuPct" class="kpi-value num">0.0%</span>
+            <span id="kpiRamBadge" class="pill cyan num">0 MB</span>
           </div>
         </div>
       </div>
@@ -6000,10 +6019,18 @@ function renderState(s) {
 
   const fpsEl = document.getElementById("fpsStatus");
   const engBadge = document.getElementById("kpiEngineBadge");
-  if (s.test_mode) { fpsEl.textContent = "TEST"; engBadge.textContent = "CALIB"; }
-  else if (s.mode === "bias") { fpsEl.textContent = `${s.bias_active_kelvin}K`; engBadge.textContent = "BIAS"; }
-  else if (s.mode === "music") { fpsEl.textContent = `${s.actual_fps.toFixed(0)} Hz`; engBadge.textContent = "FFT"; }
-  else { fpsEl.textContent = `${s.actual_fps.toFixed(1)} FPS`; engBadge.textContent = "OKLAB"; }
+  if (s.mode === "bias") { fpsEl.textContent = `${s.bias_active_kelvin}K`; engBadge.textContent = "BIAS"; }
+  else if (s.mode === "music") { fpsEl.textContent = `${(s.actual_fps || 0).toFixed(0)} Hz`; engBadge.textContent = "FFT"; }
+  else if (s.mode === "scenes") { fpsEl.textContent = "12.0 FPS"; engBadge.textContent = "SCENES"; }
+  else { fpsEl.textContent = `${(s.actual_fps || 0).toFixed(1)} FPS`; engBadge.textContent = "OKLAB"; }
+
+  const pStats = s.process_stats || {};
+  const cpuVal = Number(pStats.cpu_pct || 0);
+  const rssVal = Number(pStats.rss_mb || 0);
+  const cpuEl = document.getElementById("kpiCpuPct");
+  const ramEl = document.getElementById("kpiRamBadge");
+  if (cpuEl) cpuEl.textContent = `${cpuVal.toFixed(1)}%`;
+  if (ramEl) ramEl.textContent = `${rssVal.toFixed(0)} MB`;
 
   const rooms = s.room_lights || [];
   const allLights = Array.isArray(s.lights) && s.lights.length ? s.lights : [s.left, s.right, ...rooms];
@@ -6034,7 +6061,7 @@ function renderState(s) {
   }
   const sbStatus = document.getElementById("sidebarStatus");
   if (sbStatus) {
-    sbStatus.textContent = "come stai";
+    sbStatus.textContent = `${s.enabled ? "Active" : "Paused"} · ${cpuVal.toFixed(1)}% CPU`;
   }
 
   const avgBri = Math.round(
@@ -6077,7 +6104,7 @@ function renderState(s) {
   btn.setAttribute("aria-pressed", String(Boolean(s.enabled)));
 
   const headlines = { ambient: "Screen Ambient", bias: "Bias Lighting", music: "Music Sync FFT", accent: "Dominant Accent", scenes: "OKLCH Scenes" };
-  document.getElementById("heroHeadline").textContent = s.test_mode ? `Test: ${s.test_mode}` : (headlines[s.mode] || "Ambient");
+  document.getElementById("heroHeadline").textContent = headlines[s.mode] || "Ambient";
   const hp = document.getElementById("heroStatusPill");
   hp.textContent = s.enabled ? "ACTIVE" : "PAUSED";
   hp.className = "pill " + (s.enabled ? "ok" : "warn");
