@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ctypes
 import logging
 import threading
@@ -22,8 +23,13 @@ _BGRA_PIXEL_FORMAT = 0x42475241  # kCVPixelFormatType_32BGRA
 _STREAM_OUTPUT_SCREEN = 0  # SCStreamOutputTypeScreen
 _STREAM_OUTPUT_AUDIO = 1  # SCStreamOutputTypeAudio
 
+_SC_STREAM_PROTOCOLS: list[Any] = []
+for _proto_name in ("SCStreamOutput", "SCStreamDelegate"):
+    with contextlib.suppress(objc.error):
+        _SC_STREAM_PROTOCOLS.append(objc.protocolNamed(_proto_name))
 
-class _SCStreamDelegate(Foundation.NSObject):  # type: ignore[misc]
+
+class _SCStreamDelegate(Foundation.NSObject, protocols=_SC_STREAM_PROTOCOLS):  # type: ignore[misc, call-arg]
     """Receives GPU-paced video frames and system audio PCM from SCStream."""
 
     def initWithVideoCallback_audioCallback_stopCallback_(
@@ -90,6 +96,7 @@ class MacScreenCapture:
         self._stream: Any = None
         self._delegate: Any = None
         self._stream_active: bool = False
+        self._stream_fallback_used: bool = False
         self._audio_output_attached: bool = False
         self._display_id: int | None = None
 
@@ -130,6 +137,10 @@ class MacScreenCapture:
 
     def _active_display_id(self) -> int | None:
         with objc.autorelease_pool():
+            if self.display_index == 0:
+                main_id = int(Quartz.CGMainDisplayID())
+                if main_id > 0:
+                    return main_id
             err, displays, count = Quartz.CGGetActiveDisplayList(16, None, None)
             if err != 0 or not displays or count == 0:
                 return None
@@ -264,11 +275,20 @@ class MacScreenCapture:
 
         idx = min(self.display_index, len(displays) - 1)
         target_display = displays[idx]
+        if self.display_index == 0:
+            try:
+                main_id = int(Quartz.CGMainDisplayID())
+                for disp in displays:
+                    if int(disp.displayID()) == main_id:
+                        target_display = disp
+                        break
+            except Exception:
+                pass
         self._display_id = int(target_display.displayID())
         self._filter, self._config = self._build_stream_config(target_display)
         self._consecutive_failures = 0
 
-        if self.prefer_stream:
+        if self.prefer_stream and not self._stream_fallback_used:
             started = await self._start_sc_stream(loop, include_audio=bool(self.capture_audio))
             if not started and self.capture_audio and self._config is not None:
                 logger.warning("Retrying SCStream without system audio capture.")
@@ -421,6 +441,7 @@ class MacScreenCapture:
         self._stream = None
         self._delegate = None
         self._stream_active = False
+        self._stream_fallback_used = False
         self._audio_output_attached = False
         self._filter = None
         self._config = None
@@ -461,11 +482,34 @@ class MacScreenCapture:
         except TimeoutError:
             with self._frame_lock:
                 if self._latest_frame is not None:
+                    self._consecutive_failures = 0
                     return self._latest_frame
             self._consecutive_failures += 1
-            if self._consecutive_failures >= 5:
-                logger.warning("SCStream stalled; re-initializing capture.")
-                await self.initialize()
+            if self._consecutive_failures >= 3:
+                logger.warning(
+                    "SCStream produced no frames; switching to SCScreenshotManager fallback."
+                )
+                self._stream_fallback_used = True
+                if self._stream is not None and self._stream_active:
+                    try:
+                        loop = asyncio.get_running_loop()
+                        stop_fut: asyncio.Future[bool] = loop.create_future()
+
+                        def _on_stop(_err: Any) -> None:
+                            if not stop_fut.done():
+                                loop.call_soon_threadsafe(stop_fut.set_result, True)
+
+                        with objc.autorelease_pool():
+                            self._stream.stopCaptureWithCompletionHandler_(_on_stop)
+                        async with asyncio.timeout(1.5):
+                            await stop_fut
+                    except Exception:
+                        pass
+                self._stream = None
+                self._delegate = None
+                self._stream_active = False
+                self._consecutive_failures = 0
+                return await self._grab_screenshot()
             return None
 
         self._consecutive_failures = 0
