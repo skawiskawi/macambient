@@ -1174,27 +1174,72 @@
     gap: 12px;
   }
   .scene-card {
-    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+    padding: 15px 17px;
     border-radius: 14px;
-    background: rgba(8, 16, 42, 0.65);
-    border: 1px solid var(--border);
-    color: var(--text);
+    background: var(--scene-grad, linear-gradient(135deg, rgba(24, 38, 84, 0.85), rgba(16, 26, 58, 0.92)));
+    background-size: 200% 200%;
+    background-position: 0% 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
     text-align: left;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    transition: all var(--transition);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, border-color 220ms ease, background-position 650ms ease;
   }
-  .scene-card:hover { border-color: var(--border-bright); transform: translateY(-1px); }
+  .scene-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(6, 10, 22, 0.18) 0%, rgba(6, 10, 22, 0.48) 100%);
+    pointer-events: none;
+    transition: opacity 260ms ease;
+  }
+  .scene-card::after {
+    content: "";
+    position: absolute;
+    top: -40%;
+    left: -130%;
+    width: 65%;
+    height: 180%;
+    background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+    transform: skewX(-18deg);
+    pointer-events: none;
+    transition: left 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .scene-card:hover {
+    border-color: rgba(255, 255, 255, 0.56);
+    transform: translateY(-4px) scale(1.018);
+    background-position: 100% 50%;
+    box-shadow: 0 14px 30px -8px var(--scene-glow, rgba(0, 194, 255, 0.48)), 0 0 22px var(--scene-glow, rgba(0, 194, 255, 0.28)), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    animation: sceneGradFlow 3.2s ease infinite;
+  }
+  .scene-card:hover::before { opacity: 0.65; }
+  .scene-card:hover::after { left: 155%; }
+  .scene-card:active { transform: translateY(-1px) scale(1.005); }
   .scene-card.active {
-    border-color: var(--cyan);
-    background: rgba(0, 194, 255, 0.14);
-    box-shadow: 0 0 22px rgba(0, 194, 255, 0.18);
+    border-color: #ffffff;
+    background-position: 100% 50%;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 12px 28px -6px var(--scene-glow, rgba(0, 194, 255, 0.55));
+    animation: sceneGradFlow 4.5s ease infinite;
   }
-  .scene-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .scene-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-  .scene-card p { margin: 0; font-size: 11.5px; color: var(--text-muted); }
+  .scene-card-head { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .scene-card-head strong { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); }
+  .scene-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 1.5px solid rgba(255, 255, 255, 0.65); }
+  .scene-card p { position: relative; z-index: 1; margin: 0; font-size: 11.5px; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+  @keyframes sceneGradFlow {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scene-card, .scene-card::after { transition: none; animation: none !important; }
+    .scene-card:hover { transform: none; }
+  }
   .cover-art-bar {
     display: flex;
     align-items: center;
@@ -9079,6 +9124,23 @@ function renderV32Extensions(s) {
   }
 }
 
+const SCENE_GRADIENTS = {
+  fireplace: ["linear-gradient(135deg, #c23b11 0%, #ff6b2b 50%, #f59e0b 100%)", "rgba(255, 107, 43, 0.55)"],
+  aurora: ["linear-gradient(135deg, #065f46 0%, #14ca74 45%, #7c3aed 100%)", "rgba(20, 202, 116, 0.52)"],
+  ocean: ["linear-gradient(135deg, #0c2d6b 0%, #0284c7 50%, #00e5ff 100%)", "rgba(0, 194, 255, 0.55)"],
+  storm: ["linear-gradient(135deg, #1e1b4b 0%, #4338ca 55%, #7f9cff 100%)", "rgba(127, 156, 255, 0.52)"],
+  sunrise: ["linear-gradient(135deg, #be185d 0%, #f97316 52%, #fbbf24 100%)", "rgba(253, 181, 42, 0.52)"],
+  cyberpunk: ["linear-gradient(135deg, #6b21a8 0%, #cb3cff 50%, #00d2ff 100%)", "rgba(203, 60, 255, 0.58)"],
+  forest: ["linear-gradient(135deg, #14532d 0%, #16a34a 52%, #84cc16 100%)", "rgba(34, 197, 94, 0.50)"],
+  sunset: ["linear-gradient(135deg, #581c87 0%, #e11d48 52%, #fb923c 100%)", "rgba(255, 94, 126, 0.55)"],
+  cosmos: ["linear-gradient(135deg, #1e1b4b 0%, #4f46e5 50%, #a855f7 100%)", "rgba(129, 140, 248, 0.54)"],
+  sakura: ["linear-gradient(135deg, #9d174d 0%, #ec4899 52%, #c084fc 100%)", "rgba(244, 114, 182, 0.55)"],
+  lava: ["linear-gradient(135deg, #7f1d1d 0%, #dc2626 52%, #f97316 100%)", "rgba(239, 68, 68, 0.55)"],
+  arctic: ["linear-gradient(135deg, #0c4a6e 0%, #0ea5e9 52%, #2dd4bf 100%)", "rgba(56, 189, 248, 0.54)"],
+  rainbow: ["linear-gradient(135deg, #ef4444 0%, #f59e0b 28%, #10b981 56%, #3b82f6 80%, #a855f7 100%)", "rgba(168, 85, 247, 0.55)"],
+  candlelight: ["linear-gradient(135deg, #78350f 0%, #d97706 55%, #fbbf24 100%)", "rgba(245, 158, 11, 0.52)"]
+};
+
 function renderScenesSection(s) {
   const sc = s.scene_settings;
   const grid = document.getElementById("sceneCardsGrid");
@@ -9090,6 +9152,12 @@ function renderScenesSection(s) {
       btn.type = "button";
       btn.className = "scene-card";
       btn.id = `scCard_${item.id}`;
+      const [grad, glow] = SCENE_GRADIENTS[item.id] || [
+        `linear-gradient(135deg, rgba(16, 26, 58, 0.92) 0%, ${item.accent} 100%)`,
+        item.accent
+      ];
+      btn.style.setProperty("--scene-grad", grad);
+      btn.style.setProperty("--scene-glow", glow);
       btn.innerHTML = `
         <div class="scene-card-head">
           <strong>${escapeHtml(item.name)}</strong>
