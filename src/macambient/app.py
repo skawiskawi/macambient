@@ -225,7 +225,7 @@ class AmbientController:
                 "SPOTIFY_REFRESH_TOKEN", tok, self.env_path
             ),
         )
-        self.cover_art = CoverArtService(poll_interval_sec=2.0, spotify_api=self.spotify_api)
+        self.cover_art = CoverArtService(poll_interval_sec=3.0, spotify_api=self.spotify_api)
         self.alert_overlay = AlertOverlay()
         self.pomodoro = PomodoroManager()
 
@@ -263,6 +263,12 @@ class AmbientController:
         _ru0 = resource.getrusage(resource.RUSAGE_SELF)
         self._cpu_last_proc: float = float(_ru0.ru_utime + _ru0.ru_stime)
         self._cpu_pct_cached: float = 0.0
+        _rss_div0 = (1024 * 1024) if sys.platform == "darwin" else 1024
+        self._process_stats_cache: dict[str, Any] = {
+            "cpu_pct": 0.0,
+            "rss_mb": round(float(_ru0.ru_maxrss) / _rss_div0, 1),
+            "threads": threading.active_count(),
+        }
 
         self.audio_analyzer = AudioAnalyzer(self.app_cfg.audio)
         cap_cfg = self.app_cfg.capture
@@ -789,21 +795,21 @@ class AmbientController:
 
     def _sample_process_stats(self) -> dict[str, Any]:
         now = time.monotonic()
-        ru = resource.getrusage(resource.RUSAGE_SELF)
-        proc_t = float(ru.ru_utime + ru.ru_stime)
         dt_wall = now - self._cpu_last_wall
-        if dt_wall >= 0.4:
+        if dt_wall >= 1.5:
+            ru = resource.getrusage(resource.RUSAGE_SELF)
+            proc_t = float(ru.ru_utime + ru.ru_stime)
             dt_proc = max(0.0, proc_t - self._cpu_last_proc)
             self._cpu_pct_cached = round(max(0.0, min(999.0, (dt_proc / dt_wall) * 100.0)), 1)
             self._cpu_last_wall = now
             self._cpu_last_proc = proc_t
-        rss_div = (1024 * 1024) if sys.platform == "darwin" else 1024
-        rss_mb = round(float(ru.ru_maxrss) / rss_div, 1)
-        return {
-            "cpu_pct": self._cpu_pct_cached,
-            "rss_mb": rss_mb,
-            "threads": threading.active_count(),
-        }
+            rss_div = (1024 * 1024) if sys.platform == "darwin" else 1024
+            self._process_stats_cache = {
+                "cpu_pct": self._cpu_pct_cached,
+                "rss_mb": round(float(ru.ru_maxrss) / rss_div, 1),
+                "threads": threading.active_count(),
+            }
+        return self._process_stats_cache
 
     async def activate_mode(self, mode: str) -> None:
         self.test_mode = None
@@ -2767,7 +2773,7 @@ class AmbientController:
                     await asyncio.sleep(0.8)
                     continue
                 elapsed = time.perf_counter() - t0
-                sleep_time = max(0.005, (1.0 / 30.0) - elapsed)
+                sleep_time = max(0.008, (1.0 / 24.0) - elapsed)
                 self.actual_fps = (1.0 / (elapsed + sleep_time)) if send_lights else 0.0
                 await asyncio.sleep(sleep_time)
                 continue
@@ -2777,7 +2783,7 @@ class AmbientController:
 
             if not self.enabled or self.system_sleeping or not can_output:
                 self.actual_fps = 0.0
-                await asyncio.sleep(0.2)
+                await asyncio.sleep(0.35)
                 continue
 
             if self.test_mode in TEST_PATTERNS:
@@ -2808,7 +2814,7 @@ class AmbientController:
                     await asyncio.sleep(0.5)
                     continue
                 elapsed = time.perf_counter() - t0
-                sleep_time = max(0.02, (1.0 / 12.0) - elapsed)
+                sleep_time = max(0.02, (1.0 / 10.0) - elapsed)
                 self.actual_fps = 1.0 / (elapsed + sleep_time)
                 await asyncio.sleep(sleep_time)
                 continue
@@ -3015,7 +3021,7 @@ class AmbientMenuBarApp(rumps.App):  # type: ignore[misc]
             rumps.MenuItem("Quit", callback=self.on_quit),
         ]
 
-        self._timer = rumps.Timer(self.sync_ui, 0.25)
+        self._timer = rumps.Timer(self.sync_ui, 1.0)
         self._timer.start()
 
     def _update_dynamic_icon(self) -> None:

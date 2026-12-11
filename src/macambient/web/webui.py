@@ -337,7 +337,7 @@ def create_webui_app(controller: ControllerProtocol) -> FastAPI:
                     or bool((snap.get("music_telemetry") or {}).get("active"))
                 )
                 idle = not snap.get("enabled") or snap.get("mode") == "bias"
-                wait_sec = 0.04 if music_live else (0.25 if idle else 0.08)
+                wait_sec = 0.05 if music_live else (0.50 if idle else 0.14)
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(push_now.wait(), timeout=wait_sec)
 
